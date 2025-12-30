@@ -1,0 +1,191 @@
+@using Microsoft.AspNetCore.Components.Authorization
+@using System.Security.Claims
+@inject AuthenticationStateProvider AuthStateProvider
+@inject NavigationManager NavigationManager
+@inject Front.Services.CartService CartService
+@implements IDisposable
+
+<!--
+    HeaderBar Component
+    
+    Modern top navigation bar that can be integrated into MainLayout.
+    
+    Usage in MainLayout.razor (guidance only - do not modify MainLayout):
+    
+    <div class="page">
+        <HeaderBar />
+        <div class="sidebar">
+            <NavMenu />
+        </div>
+        <main>
+            ...
+        </main>
+    </div>
+    
+    Optional Parameters:
+    - ShowLogo: Display logo/brand (default: true)
+    - ShowCart: Show cart icon with count (default: true)
+    - ShowUserMenu: Show user avatar/menu (default: true)
+    - Sticky: Make header sticky (default: false)
+-->
+
+<div class="header-bar @(Sticky ? "sticky" : "")">
+    <div class="header-container">
+        <div class="header-left">
+            @if (ShowLogo)
+            {
+                <a href="/" class="header-logo" aria-label="MonResto Home">
+                    <span class="logo-text">MonResto</span>
+                </a>
+            }
+        </div>
+
+        <div class="header-right">
+            @if (ShowCart && isAuthenticated)
+            {
+                <a href="/cart" class="header-cart" aria-label="Shopping Cart">
+                    <svg class="cart-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                        <path d="M3 3h2l.4 2M7 13h10l4-8H5.4M7 13L5.4 5M7 13l-2.293 2.293c-.63.63-.184 1.707.707 1.707H17m0 0a2 2 0 1 0 0 4 2 2 0 0 0 0-4zm-8 2a2 2 0 1 1-4 0 2 2 0 0 1 4 0z"/>
+                    </svg>
+                    @if (cartCount > 0)
+                    {
+                        <span class="cart-badge" aria-label="@cartCount items in cart">@cartCount</span>
+                    }
+                </a>
+            }
+
+            @if (ShowUserMenu)
+            {
+                <AuthorizeView>
+                    <Authorized>
+                        <div class="header-user">
+                            <Avatar UserName="@userName" Size="small" />
+                            <div class="user-menu">
+                                <div class="user-info">
+                                    <span class="user-name">@userName</span>
+                                    @if (isAdmin)
+                                    {
+                                        <span class="user-role">Admin</span>
+                                    }
+                                </div>
+                                <div class="user-actions">
+                                    <a href="/profile" class="user-action-item">
+                                        <svg class="action-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                                            <path d="M20 21v-2a4 4 0 0 0-4-4H8a4 4 0 0 0-4 4v2"/>
+                                            <circle cx="12" cy="7" r="4"/>
+                                        </svg>
+                                        Profile
+                                    </a>
+                                    @if (isAdmin)
+                                    {
+                                        <a href="/admin/articles" class="user-action-item">
+                                            <svg class="action-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                                                <rect x="3" y="3" width="18" height="18" rx="2" ry="2"/>
+                                                <line x1="9" y1="3" x2="9" y2="21"/>
+                                            </svg>
+                                            Admin Panel
+                                        </a>
+                                    }
+                                    <button class="user-action-item" @onclick="HandleLogout">
+                                        <svg class="action-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                                            <path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4"/>
+                                            <polyline points="16 17 21 12 16 7"/>
+                                            <line x1="21" y1="12" x2="9" y2="12"/>
+                                        </svg>
+                                        Logout
+                                    </button>
+                                </div>
+                            </div>
+                        </div>
+                    </Authorized>
+                    <NotAuthorized>
+                        <div class="header-auth">
+                            <a href="/login" class="auth-link">Login</a>
+                            <a href="/register" class="auth-link auth-link-primary">Sign Up</a>
+                        </div>
+                    </NotAuthorized>
+                </AuthorizeView>
+            }
+        </div>
+    </div>
+</div>
+
+@code {
+    [Parameter]
+    public bool ShowLogo { get; set; } = true;
+
+    [Parameter]
+    public bool ShowCart { get; set; } = true;
+
+    [Parameter]
+    public bool ShowUserMenu { get; set; } = true;
+
+    [Parameter]
+    public bool Sticky { get; set; } = false;
+
+    private bool isAuthenticated = false;
+    private bool isAdmin = false;
+    private string? userName;
+    private string? userId;
+    private int cartCount = 0;
+
+    protected override async Task OnInitializedAsync()
+    {
+        AuthStateProvider.AuthenticationStateChanged += OnAuthenticationStateChanged;
+        CartService.OnChange += OnCartChanged;
+        await UpdateAuthenticationState();
+    }
+
+    private async void OnAuthenticationStateChanged(Task<AuthenticationState> authStateTask)
+    {
+        await UpdateAuthenticationState();
+    }
+
+    private async Task UpdateAuthenticationState()
+    {
+        var authState = await AuthStateProvider.GetAuthenticationStateAsync();
+        isAuthenticated = authState.User?.Identity?.IsAuthenticated ?? false;
+        userName = authState.User?.Identity?.Name;
+        userId = authState.User?.FindFirst(ClaimTypes.NameIdentifier)?.Value;
+        isAdmin = authState.User?.IsInRole("Admin") ?? false;
+
+        if (isAuthenticated && !string.IsNullOrEmpty(userId))
+        {
+            await LoadCartCount();
+        }
+        else
+        {
+            cartCount = 0;
+        }
+
+        StateHasChanged();
+    }
+
+    private async Task LoadCartCount()
+    {
+        if (!string.IsNullOrEmpty(userId))
+        {
+            cartCount = await CartService.GetCartCountAsync(userId);
+            StateHasChanged();
+        }
+    }
+
+    private async void OnCartChanged()
+    {
+        await LoadCartCount();
+    }
+
+    private async Task HandleLogout()
+    {
+        var customAuthProvider = (Front.Services.CustomAuthenticationStateProvider)AuthStateProvider;
+        await customAuthProvider.MarkUserAsLoggedOut();
+        NavigationManager.NavigateTo("/", forceLoad: true);
+    }
+
+    public void Dispose()
+    {
+        AuthStateProvider.AuthenticationStateChanged -= OnAuthenticationStateChanged;
+        CartService.OnChange -= OnCartChanged;
+    }
+}
+

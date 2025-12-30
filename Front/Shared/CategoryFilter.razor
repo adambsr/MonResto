@@ -1,0 +1,80 @@
+@using Microsoft.AspNetCore.Components
+@using metiers.DTO
+
+<!--
+    CategoryFilter Component
+    
+    Usage:
+    <CategoryFilter AvailableCategories="@categories" 
+                   SelectedCategory="@selectedCategory" 
+                   SelectedCategoryChanged="OnCategoryChanged" />
+    
+    Parameters:
+    - AvailableCategories: List of CategoryDto to display
+    - SelectedCategory: Currently selected category name (null for "All")
+    - SelectedCategoryChanged: Event callback when selection changes
+    - Variant: Display variant ("pills", "buttons", "segmented") - default: "pills"
+    - ShowLabel: Show/hide "Filter by Category" label (default: true)
+-->
+
+<div class="category-filter">
+    @if (ShowLabel)
+    {
+        <span class="filter-label">Filter by Category:</span>
+    }
+    
+    <div class="filter-container @GetVariantClass()">
+        <button class="filter-item @(SelectedCategory == null ? "active" : "")"
+                @onclick="() => SelectCategory(null)"
+                aria-label="Show all categories"
+                aria-pressed="@(SelectedCategory == null ? "true" : "false")">
+            <span class="filter-text">All Categories</span>
+        </button>
+        
+        @foreach (var category in AvailableCategories)
+        {
+            <button class="filter-item @(SelectedCategory == category.Name ? "active" : "")"
+                    @onclick="() => SelectCategory(category.Name)"
+                    aria-label="Filter by @category.Name"
+                    aria-pressed="@(SelectedCategory == category.Name ? "true" : "false")">
+                <span class="filter-text">@category.Name</span>
+                @if (category.Articles != null && category.Articles.Any() && ShowCount)
+                {
+                    <span class="filter-count">@category.Articles.Count</span>
+                }
+            </button>
+        }
+    </div>
+</div>
+
+@code {
+    [Parameter]
+    public List<CategoryDto> AvailableCategories { get; set; } = new();
+
+    [Parameter]
+    public string? SelectedCategory { get; set; }
+
+    [Parameter]
+    public EventCallback<string?> SelectedCategoryChanged { get; set; }
+
+    [Parameter]
+    public string Variant { get; set; } = "pills";
+
+    [Parameter]
+    public bool ShowLabel { get; set; } = true;
+
+    [Parameter]
+    public bool ShowCount { get; set; } = false;
+
+    private string GetVariantClass()
+    {
+        return $"filter-{Variant}";
+    }
+
+    private async Task SelectCategory(string? categoryName)
+    {
+        SelectedCategory = categoryName;
+        await SelectedCategoryChanged.InvokeAsync(SelectedCategory);
+    }
+}
+

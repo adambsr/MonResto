@@ -1,0 +1,243 @@
+.category-filter {
+    display: flex;
+    flex-direction: column;
+    gap: var(--spacing-md);
+    margin-bottom: var(--spacing-xl);
+}
+
+.filter-label {
+    font-family: var(--font-body);
+    font-size: 0.875rem;
+    font-weight: 600;
+    text-transform: uppercase;
+    letter-spacing: 0.1em;
+    color: var(--color-medium-gray);
+}
+
+.filter-container {
+    display: flex;
+    flex-wrap: wrap;
+    gap: var(--spacing-sm);
+}
+
+/* ============================================
+   Pills Variant (Default)
+   ============================================ */
+.filter-pills .filter-item {
+    display: inline-flex;
+    align-items: center;
+    gap: var(--spacing-sm);
+    padding: var(--spacing-sm) var(--spacing-lg);
+    border: 2px solid var(--color-lighter-gray);
+    background-color: var(--color-white);
+    color: var(--color-dark);
+    border-radius: var(--radius-full);
+    font-family: var(--font-body);
+    font-size: 0.875rem;
+    font-weight: 600;
+    text-transform: uppercase;
+    letter-spacing: 0.05em;
+    cursor: pointer;
+    transition: all var(--transition-base);
+    position: relative;
+    overflow: hidden;
+}
+
+.filter-pills .filter-item::before {
+    content: '';
+    position: absolute;
+    top: 0;
+    left: -100%;
+    width: 100%;
+    height: 100%;
+    background: linear-gradient(90deg, transparent, rgba(255, 255, 255, 0.3), transparent);
+    transition: left var(--transition-slow);
+}
+
+.filter-pills .filter-item:hover::before {
+    left: 100%;
+}
+
+.filter-pills .filter-item:hover {
+    border-color: var(--color-primary);
+    color: var(--color-primary);
+    transform: translateY(-2px);
+    box-shadow: var(--shadow-sm);
+}
+
+.filter-pills .filter-item.active {
+    background: linear-gradient(135deg, var(--color-primary) 0%, var(--color-primary-dark) 100%);
+    border-color: var(--color-primary);
+    color: var(--color-white);
+    box-shadow: var(--shadow-md);
+}
+
+.filter-pills .filter-item.active:hover {
+    transform: translateY(-2px);
+    box-shadow: var(--shadow-lg);
+}
+
+.filter-count {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    min-width: 1.5rem;
+    height: 1.5rem;
+    padding: 0 var(--spacing-xs);
+    background-color: rgba(0, 0, 0, 0.1);
+    border-radius: var(--radius-full);
+    font-size: 0.75rem;
+    font-weight: 700;
+}
+
+.filter-pills .filter-item.active .filter-count {
+    background-color: rgba(255, 255, 255, 0.3);
+}
+
+/* ============================================
+   Buttons Variant
+   ============================================ */
+.filter-buttons .filter-item {
+    display: inline-flex;
+    align-items: center;
+    gap: var(--spacing-sm);
+    padding: var(--spacing-md) var(--spacing-xl);
+    border: 2px solid var(--color-lighter-gray);
+    background-color: var(--color-white);
+    color: var(--color-dark);
+    border-radius: var(--radius-md);
+    font-family: var(--font-body);
+    font-size: 0.9375rem;
+    font-weight: 600;
+    text-transform: uppercase;
+    letter-spacing: 0.05em;
+    cursor: pointer;
+    transition: all var(--transition-base);
+}
+
+.filter-buttons .filter-item:hover {
+    border-color: var(--color-primary);
+    color: var(--color-primary);
+    transform: translateY(-2px);
+    box-shadow: var(--shadow-md);
+}
+
+.filter-buttons .filter-item.active {
+    background-color: var(--color-primary);
+    border-color: var(--color-primary);
+    color: var(--color-white);
+    box-shadow: var(--shadow-md);
+}
+
+.filter-buttons .filter-item.active:hover {
+    transform: translateY(-2px);
+    box-shadow: var(--shadow-lg);
+}
+
+/* ============================================
+   Segmented Variant
+   ============================================ */
+.filter-segmented {
+    display: inline-flex;
+    background-color: var(--color-lightest-gray);
+    border-radius: var(--radius-md);
+    padding: var(--spacing-xs);
+    gap: 0;
+}
+
+.filter-segmented .filter-item {
+    display: inline-flex;
+    align-items: center;
+    gap: var(--spacing-sm);
+    padding: var(--spacing-sm) var(--spacing-lg);
+    border: none;
+    background-color: transparent;
+    color: var(--color-medium-gray);
+    border-radius: var(--radius-sm);
+    font-family: var(--font-body);
+    font-size: 0.875rem;
+    font-weight: 600;
+    text-transform: uppercase;
+    letter-spacing: 0.05em;
+    cursor: pointer;
+    transition: all var(--transition-base);
+    white-space: nowrap;
+}
+
+.filter-segmented .filter-item:hover {
+    color: var(--color-primary);
+    background-color: rgba(211, 47, 47, 0.1);
+}
+
+.filter-segmented .filter-item.active {
+    background-color: var(--color-white);
+    color: var(--color-primary);
+    box-shadow: var(--shadow-sm);
+}
+
+/* ============================================
+   Responsive Design
+   ============================================ */
+@media (max-width: 768px) {
+    .category-filter {
+        margin-bottom: var(--spacing-lg);
+    }
+
+    .filter-container {
+        gap: var(--spacing-xs);
+    }
+
+    .filter-pills .filter-item,
+    .filter-buttons .filter-item {
+        padding: var(--spacing-sm) var(--spacing-md);
+        font-size: 0.8125rem;
+    }
+
+    .filter-segmented {
+        flex-wrap: wrap;
+        width: 100%;
+    }
+
+    .filter-segmented .filter-item {
+        flex: 1 1 auto;
+        min-width: calc(50% - var(--spacing-xs));
+    }
+}
+
+@media (max-width: 480px) {
+    .filter-label {
+        font-size: 0.75rem;
+    }
+
+    .filter-pills .filter-item,
+    .filter-buttons .filter-item,
+    .filter-segmented .filter-item {
+        padding: var(--spacing-xs) var(--spacing-sm);
+        font-size: 0.75rem;
+    }
+}
+
+/* ============================================
+   Accessibility
+   ============================================ */
+.filter-item:focus-visible {
+    outline: 2px solid var(--color-primary);
+    outline-offset: 2px;
+}
+
+.filter-item[aria-pressed="true"] {
+    position: relative;
+}
+
+.filter-item[aria-pressed="true"]::after {
+    content: '';
+    position: absolute;
+    bottom: -2px;
+    left: 50%;
+    transform: translateX(-50%);
+    width: 80%;
+    height: 2px;
+    background-color: var(--color-accent);
+    border-radius: var(--radius-full);
+}
+

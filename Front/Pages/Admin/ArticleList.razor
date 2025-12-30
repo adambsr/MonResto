@@ -1,0 +1,162 @@
+@page "/admin/articles"
+@using metiers.DTO
+@using Front.Services
+@using static Front.Services.ImageHelper
+@inject ArticleService ArticleService
+@inject NavigationManager NavigationManager
+@inject IJSRuntime JSRuntime
+@attribute [Authorize(Roles = "Admin")]
+
+<PageTitle>Manage Articles - Admin</PageTitle>
+
+<div class="container py-4">
+    <div class="d-flex justify-content-between align-items-center mb-4">
+        <h1>Manage Articles</h1>
+        <button class="btn btn-primary" @onclick="CreateArticle">
+            <span>+</span> Create Article
+        </button>
+    </div>
+
+    @if (IsLoading)
+    {
+        <div class="text-center py-5">
+            <div class="spinner-border text-primary" role="status">
+                <span class="visually-hidden">Loading...</span>
+            </div>
+        </div>
+    }
+    else if (errorMessage != null)
+    {
+        <div class="alert alert-danger">@errorMessage</div>
+    }
+    else if (Articles != null && Articles.Any())
+    {
+        <div class="table-responsive">
+            <table class="table table-striped table-hover">
+                <thead class="table-dark">
+                    <tr>
+                        <th>ID</th>
+                        <th>Name</th>
+                        <th>Description</th>
+                        <th>Category</th>
+                        <th>Price</th>
+                        <th>Image</th>
+                        <th>Actions</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    @foreach (var item in Articles)
+                    {
+                        <tr>
+                            <td>@item.Id</td>
+                            <td><strong>@item.Name</strong></td>
+                            <td>
+                                @if (!string.IsNullOrEmpty(item.Description))
+                                {
+                                    <span class="text-muted">@(item.Description.Length > 50 ? item.Description.Substring(0, 50) + "..." : item.Description)</span>
+                                }
+                                else
+                                {
+                                    <span class="text-muted">No description</span>
+                                }
+                            </td>
+                            <td>@(item.CategoryName ?? "N/A")</td>
+                            <td><strong class="text-success">$@item.Price.ToString("F2")</strong></td>
+                            <td>
+                                @if (!string.IsNullOrEmpty(item.ImageUrl))
+                                {
+                                    <img src="@ImageHelper.GetImageUrl(item.ImageUrl)" alt="@item.Name" style="max-width: 50px; max-height: 50px; object-fit: cover;" />
+                                }
+                                else
+                                {
+                                    <span class="text-muted small">No image</span>
+                                }
+                            </td>
+                            <td>
+                                <button class="btn btn-sm btn-primary me-1" @onclick="() => ModifierArticle(item.Id)">
+                                    Edit
+                                </button>
+                                <button class="btn btn-sm btn-danger" @onclick="() => SupprimerArticle(item.Id)">
+                                    Delete
+                                </button>
+                            </td>
+                        </tr>
+                    }
+                </tbody>
+            </table>
+        </div>
+    }
+    else
+    {
+        <div class="alert alert-info">
+            <p>No articles found. <a href="/admin/articles/create" class="alert-link">Create your first article</a></p>
+        </div>
+    }
+</div>
+
+@code {
+    public List<ArticleDto> Articles { get; set; } = new List<ArticleDto>();
+    public bool IsLoading { get; set; } = true;
+    private string? errorMessage;
+
+    protected async override Task OnInitializedAsync()
+    {
+        await LoadArticles();
+    }
+
+    public async Task LoadArticles()
+    {
+        IsLoading = true;
+        errorMessage = null;
+        try
+        {
+            Articles = await ArticleService.GetArticles() ?? new List<ArticleDto>();
+        }
+        catch (Exception ex)
+        {
+            errorMessage = "Failed to load articles. Please try again.";
+        }
+        finally
+        {
+            IsLoading = false;
+        }
+    }
+
+    public void CreateArticle()
+    {
+        NavigationManager.NavigateTo("/admin/articles/create");
+    }
+
+    public async Task SupprimerArticle(int id)
+    {
+        if (!await ConfirmDelete())
+            return;
+
+        try
+        {
+            var success = await ArticleService.DeleteArticle(id);
+            if (success)
+            {
+                await LoadArticles();
+            }
+            else
+            {
+                errorMessage = "Failed to delete article.";
+            }
+        }
+        catch (Exception ex)
+        {
+            errorMessage = "An error occurred while deleting the article.";
+        }
+    }
+
+    public async Task ModifierArticle(int id)
+    {
+        NavigationManager.NavigateTo($"/admin/articles/edit/{id}");
+    }
+
+    private async Task<bool> ConfirmDelete()
+    {
+        return await JSRuntime.InvokeAsync<bool>("confirm", "Are you sure you want to delete this article? This action cannot be undone.");
+    }
+}

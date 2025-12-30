@@ -1,0 +1,451 @@
+@page "/payment"
+@using metiers.DTO
+@using Front.Services
+@using Microsoft.AspNetCore.Components.Authorization
+@using System.Security.Claims
+@inject PaymentService PaymentService
+@inject CartService CartService
+@inject OrderService OrderService
+@inject AuthenticationStateProvider AuthStateProvider
+@inject NavigationManager NavigationManager
+@attribute [Authorize]
+
+<PageTitle>Payment</PageTitle>
+
+<div class="container py-5">
+    <div class="row justify-content-center">
+        <div class="col-md-8 col-lg-6">
+            <div class="card shadow">
+                <div class="card-header bg-primary text-white">
+                    <h3 class="mb-0">Complete Payment</h3>
+                </div>
+                <div class="card-body">
+                    @if (isLoading)
+                    {
+                        <div class="text-center py-5">
+                            <div class="spinner-border text-primary" role="status">
+                                <span class="visually-hidden">Loading...</span>
+                            </div>
+                        </div>
+                    }
+                    else if (errorMessage != null)
+                    {
+                        <div class="alert alert-danger">
+                            <h5>Error</h5>
+                            <p>@errorMessage</p>
+                            @if (paymentCompleted)
+                            {
+                                <p class="mb-0"><strong>Payment ID:</strong> @paymentId</p>
+                                <p class="mb-0"><small>Your payment was successful, but order creation failed. Please contact support with the Payment ID above.</small></p>
+                            }
+                        </div>
+                        <div class="d-grid gap-2">
+                            @if (paymentCompleted)
+                            {
+                                <button class="btn btn-primary" @onclick="RetryOrderCreation">Retry Order Creation</button>
+                            }
+                            <button class="btn btn-secondary" @onclick="CancelPayment">Go Back</button>
+                        </div>
+                    }
+                    else if (paymentCompleted && !isProcessingPayment)
+                    {
+                        <div class="text-center py-4">
+                            <div class="mb-4">
+                                <div class="text-success" style="font-size: 4rem;">✓</div>
+                            </div>
+                            <h4 class="text-success mb-3">Payment Successful!</h4>
+                            <p class="text-muted">Your payment has been processed successfully.</p>
+                            <p class="mb-4"><strong>Payment ID:</strong> @paymentId</p>
+                            <p class="text-muted">Redirecting to order confirmation...</p>
+                        </div>
+                    }
+                    else if (paymentCompleted && isProcessingPayment)
+                    {
+                        <div class="text-center py-4">
+                            <div class="mb-4">
+                                <div class="spinner-border text-primary" style="font-size: 4rem; width: 4rem; height: 4rem;" role="status">
+                                    <span class="visually-hidden">Loading...</span>
+                                </div>
+                            </div>
+                            <h4 class="mb-3">Creating Your Order...</h4>
+                            <p class="text-muted">Please wait while we process your order.</p>
+                        </div>
+                    }
+                    else if (cart == null || cart.Items == null || !cart.Items.Any())
+                    {
+                        <div class="alert alert-info">
+                            <p>Your cart is empty.</p>
+                            <a href="/menu" class="btn btn-primary">Browse Menu</a>
+                        </div>
+                    }
+                    else
+                    {
+                        <div class="mb-4">
+                            <h5>Order Summary</h5>
+                            <table class="table table-sm">
+                                <thead>
+                                    <tr>
+                                        <th>Item</th>
+                                        <th class="text-end">Quantity</th>
+                                        <th class="text-end">Price</th>
+                                    </tr>
+                                </thead>
+                                <tbody>
+                                    @foreach (var item in cart.Items)
+                                    {
+                                        <tr>
+                                            <td>@item.ArticleName</td>
+                                            <td class="text-end">@item.Quantity</td>
+                                            <td class="text-end">$@((item.UnitPrice * item.Quantity).ToString("F2"))</td>
+                                        </tr>
+                                    }
+                                </tbody>
+                                <tfoot>
+                                    <tr class="table-active">
+                                        <th>Total</th>
+                                        <th></th>
+                                        <th class="text-end">$@cart.Total.ToString("F2")</th>
+                                    </tr>
+                                </tfoot>
+                            </table>
+                        </div>
+
+                        <hr />
+
+                        <h5 class="mb-3">Payment Information</h5>
+                        <form @onsubmit="ProcessPayment" @onsubmit:preventDefault>
+                            <div class="mb-3">
+                                <label class="form-label">Payment Method</label>
+                                <select class="form-select" @bind="paymentMethod" required>
+                                    <option value="CreditCard">Credit Card</option>
+                                    <option value="DebitCard">Debit Card</option>
+                                    <option value="PayPal">PayPal</option>
+                                    <option value="Cash">Cash on Delivery</option>
+                                </select>
+                            </div>
+
+                            @if (paymentMethod == "CreditCard" || paymentMethod == "DebitCard")
+                            {
+                                <div class="mb-3">
+                                    <label class="form-label">Card Number</label>
+                                    <input type="text" class="form-control" @bind="cardNumber" 
+                                           placeholder="1234 5678 9012 3456" maxlength="19" 
+                                           @oninput="FormatCardNumber" required />
+                                </div>
+                                <div class="row">
+                                    <div class="col-md-6 mb-3">
+                                        <label class="form-label">Expiry Date</label>
+                                        <input type="text" class="form-control" @bind="expiryDate" 
+                                               placeholder="MM/YY" maxlength="5" 
+                                               @oninput="FormatExpiryDate" required />
+                                    </div>
+                                    <div class="col-md-6 mb-3">
+                                        <label class="form-label">CVV</label>
+                                        <input type="text" class="form-control" @bind="cvv" 
+                                               placeholder="123" maxlength="4" required />
+                                    </div>
+                                </div>
+                                <div class="mb-3">
+                                    <label class="form-label">Cardholder Name</label>
+                                    <input type="text" class="form-control" @bind="cardholderName" 
+                                           placeholder="John Doe" required />
+                                </div>
+                            }
+
+                            @if (paymentMethod == "PayPal")
+                            {
+                                <div class="alert alert-info">
+                                    <p>You will be redirected to PayPal to complete the payment.</p>
+                                </div>
+                            }
+
+                            @if (paymentMethod == "Cash")
+                            {
+                                <div class="alert alert-warning">
+                                    <p>Payment will be collected upon delivery.</p>
+                                </div>
+                            }
+
+                            <div class="d-grid gap-2">
+                                <button type="submit" class="btn btn-primary btn-lg" disabled="@isProcessingPayment">
+                                    @if (isProcessingPayment)
+                                    {
+                                        <span class="spinner-border spinner-border-sm me-2" role="status"></span>
+                                        <span>Processing...</span>
+                                    }
+                                    else
+                                    {
+                                        <span>Pay $@cart.Total.ToString("F2")</span>
+                                    }
+                                </button>
+                                <button type="button" class="btn btn-outline-secondary" @onclick="CancelPayment" disabled="@isProcessingPayment">
+                                    Cancel
+                                </button>
+                            </div>
+                        </form>
+                    }
+                </div>
+            </div>
+        </div>
+    </div>
+</div>
+
+@code {
+    private CartDto? cart;
+    private bool isLoading = true;
+    private bool isProcessingPayment = false;
+    private bool paymentCompleted = false;
+    private string? errorMessage;
+    private string? userId;
+    private int? paymentId;
+
+    // Payment form fields
+    private string paymentMethod = "CreditCard";
+    private string cardNumber = "";
+    private string expiryDate = "";
+    private string cvv = "";
+    private string cardholderName = "";
+
+    protected override async Task OnInitializedAsync()
+    {
+        var authState = await AuthStateProvider.GetAuthenticationStateAsync();
+        userId = authState.User?.FindFirst(ClaimTypes.NameIdentifier)?.Value;
+
+        if (string.IsNullOrEmpty(userId))
+        {
+            NavigationManager.NavigateTo("/login");
+            return;
+        }
+
+        await LoadCart();
+    }
+
+    private async Task LoadCart()
+    {
+        isLoading = true;
+        errorMessage = null;
+
+        try
+        {
+            if (!string.IsNullOrEmpty(userId))
+            {
+                cart = await CartService.GetCart(userId);
+                if (cart == null || cart.Items == null || !cart.Items.Any())
+                {
+                    errorMessage = "Your cart is empty. Please add items before proceeding to payment.";
+                }
+            }
+        }
+        catch (Exception ex)
+        {
+            errorMessage = "Failed to load cart. Please try again.";
+        }
+        finally
+        {
+            isLoading = false;
+        }
+    }
+
+    private void FormatCardNumber(ChangeEventArgs e)
+    {
+        var value = e.Value?.ToString()?.Replace(" ", "") ?? "";
+        if (value.Length > 16) value = value.Substring(0, 16);
+        cardNumber = string.Join(" ", Enumerable.Range(0, value.Length / 4)
+            .Select(i => value.Substring(i * 4, Math.Min(4, value.Length - i * 4))));
+    }
+
+    private void FormatExpiryDate(ChangeEventArgs e)
+    {
+        var value = e.Value?.ToString()?.Replace("/", "") ?? "";
+        if (value.Length > 4) value = value.Substring(0, 4);
+        if (value.Length >= 2)
+        {
+            expiryDate = value.Substring(0, 2) + "/" + (value.Length > 2 ? value.Substring(2) : "");
+        }
+        else
+        {
+            expiryDate = value;
+        }
+    }
+
+    private async Task ProcessPayment()
+    {
+        if (cart == null || cart.Items == null || !cart.Items.Any() || string.IsNullOrEmpty(userId))
+            return;
+
+        isProcessingPayment = true;
+        errorMessage = null;
+
+        try
+        {
+            // Generate a mock transaction ID (in production, this would come from payment gateway)
+            var transactionId = $"TXN-{DateTime.Now:yyyyMMddHHmmss}-{Guid.NewGuid().ToString().Substring(0, 8).ToUpper()}";
+
+            // Create payment
+            var paymentDto = new PaymentCreateDto
+            {
+                Amount = cart.Total,
+                PaymentMethod = paymentMethod,
+                TransactionId = transactionId,
+                PaymentDetails = paymentMethod == "CreditCard" || paymentMethod == "DebitCard"
+                    ? $"Card ending in {cardNumber.Substring(Math.Max(0, cardNumber.Length - 4))}"
+                    : null
+            };
+
+            var payment = await PaymentService.CreatePayment(paymentDto);
+
+            if (payment == null)
+            {
+                errorMessage = "Failed to create payment. Please try again.";
+                isProcessingPayment = false;
+                return;
+            }
+
+            // Simulate payment processing delay
+            await Task.Delay(1500);
+
+            // Complete payment (in production, this would be done by payment gateway webhook)
+            var completedPayment = await PaymentService.CompletePayment(payment.PaymentId, transactionId);
+
+            if (completedPayment == null || completedPayment.Status != "Completed")
+            {
+                errorMessage = "Payment processing failed. Please try again.";
+                isProcessingPayment = false;
+                return;
+            }
+
+            paymentId = completedPayment.PaymentId;
+            paymentCompleted = true; // Mark payment as completed
+            
+            // Automatically create order after successful payment
+            await CreateOrderAfterPayment(completedPayment.PaymentId);
+        }
+        catch (Exception ex)
+        {
+            errorMessage = $"An error occurred while processing payment: {ex.Message}";
+            isProcessingPayment = false;
+        }
+    }
+
+    private async Task CreateOrderAfterPayment(int paymentIdValue)
+    {
+        // Reload cart to ensure we have the latest data
+        if (string.IsNullOrEmpty(userId))
+        {
+            errorMessage = "Cannot create order: User not found.";
+            isProcessingPayment = false;
+            return;
+        }
+
+        try
+        {
+            // Reload cart to ensure we have current data
+            cart = await CartService.GetCart(userId);
+            
+            if (cart == null || cart.Items == null || !cart.Items.Any())
+            {
+                errorMessage = "Cannot create order: Cart is empty.";
+                isProcessingPayment = false;
+                return;
+            }
+
+            // Create order with completed payment
+            var orderDto = new OrderCreateDto
+            {
+                PaymentId = paymentIdValue,
+                Items = cart.Items.Select(item => new OrderItemCreateDto
+                {
+                    ArticleId = item.ArticleId,
+                    Quantity = item.Quantity
+                }).ToList()
+            };
+
+            var order = await OrderService.CreateOrder(orderDto);
+
+            if (order != null)
+            {
+                // Clear cart after successful order
+                await CartService.ClearCart(userId);
+                // Navigate to order confirmation
+                NavigationManager.NavigateTo($"/orderconfirmation/{order.OrderId}");
+            }
+            else
+            {
+                errorMessage = "Order creation failed. Please contact support with Payment ID: " + paymentIdValue;
+                paymentCompleted = true; // Show payment success but order failed
+                isProcessingPayment = false;
+            }
+        }
+        catch (Exception ex)
+        {
+            errorMessage = $"An error occurred while creating your order: {ex.Message}. Payment ID: {paymentIdValue}";
+            paymentCompleted = true; // Show payment success but order failed
+            isProcessingPayment = false;
+        }
+    }
+
+    private async Task ProceedToOrder()
+    {
+        if (!paymentId.HasValue || cart == null || cart.Items == null || !cart.Items.Any() || string.IsNullOrEmpty(userId))
+        {
+            NavigationManager.NavigateTo("/cart");
+            return;
+        }
+
+        isProcessingPayment = true;
+        errorMessage = null;
+
+        try
+        {
+            // Create order with completed payment
+            var orderDto = new OrderCreateDto
+            {
+                PaymentId = paymentId.Value,
+                Items = cart.Items.Select(item => new OrderItemCreateDto
+                {
+                    ArticleId = item.ArticleId,
+                    Quantity = item.Quantity
+                }).ToList()
+            };
+
+            var order = await OrderService.CreateOrder(orderDto);
+
+            if (order != null)
+            {
+                // Clear cart after successful order
+                await CartService.ClearCart(userId);
+                NavigationManager.NavigateTo($"/orderconfirmation/{order.OrderId}");
+            }
+            else
+            {
+                errorMessage = "Order creation failed. Please contact support with Payment ID: " + paymentId.Value;
+                paymentCompleted = false;
+            }
+        }
+        catch (Exception ex)
+        {
+            errorMessage = "An error occurred while creating your order. Please contact support with Payment ID: " + paymentId.Value;
+            paymentCompleted = false;
+        }
+        finally
+        {
+            isProcessingPayment = false;
+        }
+    }
+
+    private async Task RetryOrderCreation()
+    {
+        if (paymentId.HasValue)
+        {
+            errorMessage = null;
+            isProcessingPayment = true;
+            await CreateOrderAfterPayment(paymentId.Value);
+        }
+    }
+
+    private void CancelPayment()
+    {
+        NavigationManager.NavigateTo("/checkout");
+    }
+}
+

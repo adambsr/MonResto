@@ -1,0 +1,239 @@
+@page "/template-example"
+@using metiers.DTO
+@using Front.Services
+@using Front.Shared
+
+
+@inject CategoryService CategoryService
+@inject NavigationManager NavigationManager
+
+<!--
+    Example Page Template
+    
+    This demonstrates how to use PageTemplate and CategoryFilter components
+    together to create a modern, consistent page layout.
+    
+    This is an example file - you can use it as a reference for creating
+    new pages with the template system.
+-->
+
+<PageTemplate Title="Our Menu" Subtitle="Discover delicious meals crafted with passion and care" Gradient="true">
+    <HeaderContent>
+        <div class="template-example-header-actions">
+            <a href="/menu" class="btn btn-light btn-lg">Browse Full Menu</a>
+        </div>
+    </HeaderContent>
+
+    <ChildContent>
+        @if (isLoading)
+        {
+            <div class="text-center py-5">
+                <div class="spinner-border text-primary" role="status">
+                    <span class="visually-hidden">Loading...</span>
+                </div>
+            </div>
+        }
+        else if (categories != null && categories.Any())
+        {
+            @* Category Filter *@
+            <CategoryFilter AvailableCategories="@categories" 
+                           SelectedCategory="@selectedCategory" 
+                           SelectedCategoryChanged="OnCategoryChanged"
+                           Variant="pills"
+                           ShowCount="true" />
+
+            @* Category Grid *@
+            <div class="category-grid">
+                @foreach (var category in filteredCategories)
+                {
+                    <div class="category-card" @onclick="() => NavigateToCategory(category.Name)">
+                        <div class="category-card-content">
+                            <h3 class="category-card-title">@category.Name</h3>
+                            @if (!string.IsNullOrEmpty(category.Description))
+                            {
+                                <p class="category-card-description">@category.Description</p>
+                            }
+                            @if (category.Articles != null && category.Articles.Any())
+                            {
+                                <div class="category-card-footer">
+                                    <span class="category-count">
+                                        <strong>@category.Articles.Count</strong> 
+                                        item@(category.Articles.Count != 1 ? "s" : "")
+                                    </span>
+                                    <span class="category-arrow">→</span>
+                                </div>
+                            }
+                        </div>
+                    </div>
+                }
+            </div>
+
+            @if (!filteredCategories.Any())
+            {
+                <div class="alert alert-info text-center">
+                    <p>No categories found for the selected filter.</p>
+                </div>
+            }
+        }
+        else
+        {
+            <div class="alert alert-info text-center">
+                <p>No categories available at the moment. Please check back later.</p>
+            </div>
+        }
+    </ChildContent>
+</PageTemplate>
+
+@code {
+    private List<CategoryDto>? categories;
+    private List<CategoryDto> filteredCategories = new();
+    private bool isLoading = true;
+    private string? selectedCategory;
+
+    protected override async Task OnInitializedAsync()
+    {
+        await LoadCategories();
+        ApplyFilter();
+    }
+
+    private async Task LoadCategories()
+    {
+        isLoading = true;
+        try
+        {
+            categories = await CategoryService.GetCategories();
+        }
+        catch (Exception ex)
+        {
+            // Handle error
+        }
+        finally
+        {
+            isLoading = false;
+        }
+    }
+
+    private void ApplyFilter()
+    {
+        if (categories == null)
+        {
+            filteredCategories = new List<CategoryDto>();
+            return;
+        }
+
+        if (string.IsNullOrWhiteSpace(selectedCategory))
+        {
+            filteredCategories = categories.Where(c => c.Articles != null && c.Articles.Any()).ToList();
+        }
+        else
+        {
+            filteredCategories = categories
+                .Where(c => c.Name.Equals(selectedCategory, StringComparison.OrdinalIgnoreCase)
+                         && c.Articles != null && c.Articles.Any())
+                .ToList();
+        }
+    }
+
+    private async Task OnCategoryChanged(string? categoryName)
+    {
+        selectedCategory = categoryName;
+        ApplyFilter();
+        StateHasChanged();
+    }
+
+    private void NavigateToCategory(string categoryName)
+    {
+        NavigationManager.NavigateTo($"/menu?category={Uri.EscapeDataString(categoryName)}");
+    }
+}
+
+<style>
+    .template-example-header-actions {
+        margin-top: var(--spacing-lg);
+    }
+
+    .category-grid {
+        display: grid;
+        grid-template-columns: repeat(auto-fill, minmax(280px, 1fr));
+        gap: var(--spacing-xl);
+        margin-top: var(--spacing-xl);
+    }
+
+    .category-card {
+        background-color: var(--color-white);
+        border-radius: var(--radius-lg);
+        box-shadow: var(--shadow-md);
+        cursor: pointer;
+        transition: all var(--transition-base);
+        overflow: hidden;
+        height: 100%;
+        display: flex;
+        flex-direction: column;
+    }
+
+    .category-card:hover {
+        transform: translateY(-8px);
+        box-shadow: var(--shadow-xl);
+    }
+
+    .category-card-content {
+        padding: var(--spacing-xl);
+        display: flex;
+        flex-direction: column;
+        flex: 1;
+    }
+
+    .category-card-title {
+        font-family: var(--font-heading);
+        font-size: 1.75rem;
+        color: var(--color-primary);
+        margin-bottom: var(--spacing-md);
+    }
+
+    .category-card-description {
+        font-family: var(--font-body);
+        color: var(--color-medium-gray);
+        margin-bottom: var(--spacing-lg);
+        flex: 1;
+    }
+
+    .category-card-footer {
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        padding-top: var(--spacing-md);
+        border-top: 1px solid var(--color-lighter-gray);
+    }
+
+    .category-count {
+        font-family: var(--font-body);
+        font-size: 0.875rem;
+        color: var(--color-medium-gray);
+    }
+
+    .category-arrow {
+        font-size: 1.5rem;
+        color: var(--color-primary);
+        transition: transform var(--transition-base);
+    }
+
+    .category-card:hover .category-arrow {
+        transform: translateX(4px);
+    }
+
+    @@media (max-width: 768px) {
+        .category-grid {
+            grid-template-columns: repeat(auto-fill, minmax(240px, 1fr));
+            gap: var(--spacing-lg);
+        }
+
+        .category-card-content {
+            padding: var(--spacing-lg);
+        }
+
+        .category-card-title {
+            font-size: 1.5rem;
+        }
+    }
+</style>
+

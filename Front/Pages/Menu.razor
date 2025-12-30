@@ -1,0 +1,451 @@
+﻿@page "/menu"
+@using metiers.DTO
+@using Front.Services
+@using Front.Shared
+@using static Front.Services.ImageHelper
+@using Microsoft.AspNetCore.Components.Authorization
+@using Microsoft.AspNetCore.Components.Web
+@using Microsoft.AspNetCore.WebUtilities
+@using System.Security.Claims
+@using Microsoft.JSInterop
+@implements IDisposable
+@inject CategoryService CategoryService
+@inject CartService CartService
+@inject AuthenticationStateProvider AuthStateProvider
+@inject NavigationManager NavigationManager
+@inject IJSRuntime JSRuntime
+@attribute [Authorize]
+
+<PageTitle>Menu</PageTitle>
+
+<PageTemplate Title="Our Menu" Subtitle="Browse our delicious selection of meals" Gradient="true">
+    <HeaderContent>
+        <div class="menu-header-actions">
+            @if (isAuthenticated)
+            {
+                <a href="/cart" class="btn btn-light btn-lg">
+                    <span>View Cart</span>
+                    @if (cartCount > 0)
+                    {
+                        <span class="badge bg-light text-dark ms-2">@cartCount</span>
+                    }
+                </a>
+            }
+        </div>
+    </HeaderContent>
+
+    <ChildContent>
+        @if (isLoading)
+        {
+            <div class="text-center py-5">
+                <div class="spinner-border text-primary" role="status">
+                    <span class="visually-hidden">Loading menu...</span>
+                </div>
+            </div>
+        }
+        else if (errorMessage != null)
+        {
+            <div class="alert alert-danger">@errorMessage</div>
+        }
+        else if (categories != null && categories.Any())
+        {
+            @if (categories.Any() && !isLoading)
+            {
+                <CategoryFilter AvailableCategories="@categories" 
+                               SelectedCategory="@selectedCategoryName" 
+                               SelectedCategoryChanged="OnCategoryFilterChanged"
+                               Variant="pills"
+                               ShowCount="true" />
+            }
+
+            @foreach (var category in filteredCategories)
+            {
+                <div class="menu-category-section">
+                    <div class="category-header">
+                        <h2 class="category-name">@category.Name</h2>
+                        @if (!string.IsNullOrEmpty(category.Description))
+                        {
+                            <p class="category-description">@category.Description</p>
+                        }
+                    </div>
+
+                    @if (category.Articles != null && category.Articles.Any())
+                    {
+                        <div class="articles-grid">
+                            @foreach (var article in category.Articles)
+                            {
+                                <div class="article-card">
+                                    @if (!string.IsNullOrEmpty(article.ImageUrl))
+                                    {
+                                        <img src="@ImageHelper.GetImageUrl(article.ImageUrl)" 
+                                             class="article-image" 
+                                             alt="@article.Name" 
+                                             onerror="this.src='https://via.placeholder.com/300x200?text=No+Image'" />
+                                    }
+                                    else
+                                    {
+                                        <div class="article-image-placeholder">
+                                            <span class="text-muted">No Image</span>
+                                        </div>
+                                    }
+                                    <div class="article-content">
+                                        <h5 class="article-title">@article.Name</h5>
+                                        @if (!string.IsNullOrEmpty(article.Description))
+                                        {
+                                            <p class="article-description">@article.Description</p>
+                                        }
+                                        <div class="article-footer">
+                                            <p class="article-price">$@article.Price.ToString("F2")</p>
+                                            @if (isAuthenticated)
+                                            {
+                                                <button class="btn btn-primary btn-sm" 
+                                                        @onclick="() => AddToCart(article.Id)"
+                                                        disabled="@isAddingToCart">
+                                                    @if (isAddingToCart)
+                                                    {
+                                                        <span class="spinner-border spinner-border-sm me-1"></span>
+                                                    }
+                                                    Add to Cart
+                                                </button>
+                                            }
+                                            else
+                                            {
+                                                <a href="/login" class="btn btn-outline-primary btn-sm">Login to Order</a>
+                                            }
+                                        </div>
+                                    </div>
+                                </div>
+                            }
+                        </div>
+                    }
+                    else
+                    {
+                        <div class="alert alert-info">
+                            <p class="mb-0">No items in this category yet.</p>
+                        </div>
+                    }
+                </div>
+            }
+            
+            @if (!filteredCategories.Any())
+            {
+                <div class="alert alert-info text-center">
+                    <p>No items found for the selected category.</p>
+                </div>
+            }
+        }
+        else
+        {
+            <div class="alert alert-info text-center">
+                <p>No categories available at the moment. Please check back later.</p>
+            </div>
+        }
+    </ChildContent>
+</PageTemplate>
+
+@code {
+    private List<CategoryDto>? categories;
+    private List<CategoryDto> filteredCategories = new();
+    private bool isLoading = true;
+    private bool isAddingToCart = false;
+    private string? errorMessage;
+    private bool isAuthenticated = false;
+    private string? userId;
+    private int cartCount = 0;
+    private string? selectedCategoryName;
+
+    protected override async Task OnInitializedAsync()
+    {
+        var authState = await AuthStateProvider.GetAuthenticationStateAsync();
+        isAuthenticated = authState.User?.Identity?.IsAuthenticated ?? false;
+        userId = authState.User?.FindFirst(ClaimTypes.NameIdentifier)?.Value;
+
+        if (isAuthenticated && !string.IsNullOrEmpty(userId))
+        {
+            CartService.OnChange += OnCartChanged;
+            await LoadCartCount();
+        }
+
+        NavigationManager.LocationChanged += OnLocationChanged;
+        await LoadMenu();
+        ParseCategoryFromQuery();
+        ApplyFilter();
+    }
+
+    protected override async Task OnParametersSetAsync()
+    {
+        ParseCategoryFromQuery();
+        ApplyFilter();
+        await Task.CompletedTask;
+    }
+
+    private void OnLocationChanged(object? sender, Microsoft.AspNetCore.Components.Routing.LocationChangedEventArgs e)
+    {
+        ParseCategoryFromQuery();
+        ApplyFilter();
+        InvokeAsync(StateHasChanged);
+    }
+
+    private void ParseCategoryFromQuery()
+    {
+        var uri = NavigationManager.ToAbsoluteUri(NavigationManager.Uri);
+        var queryParams = QueryHelpers.ParseQuery(uri.Query);
+        if (queryParams.TryGetValue("category", out var categoryParam) && !string.IsNullOrEmpty(categoryParam))
+        {
+            selectedCategoryName = categoryParam.ToString();
+        }
+        else
+        {
+            selectedCategoryName = null;
+        }
+    }
+
+    private void ApplyFilter()
+    {
+        if (categories == null)
+        {
+            filteredCategories = new List<CategoryDto>();
+            return;
+        }
+
+        if (string.IsNullOrWhiteSpace(selectedCategoryName))
+        {
+            // Show all categories
+            filteredCategories = categories.Where(c => c.Articles != null && c.Articles.Any()).ToList();
+        }
+        else
+        {
+            // Filter by selected category
+            var filtered = categories
+                .Where(c => c.Name.Equals(selectedCategoryName, StringComparison.OrdinalIgnoreCase) 
+                         && c.Articles != null && c.Articles.Any())
+                .ToList();
+            filteredCategories = filtered;
+        }
+    }
+
+    private async Task OnCategoryFilterChanged(string? categoryName)
+    {
+        selectedCategoryName = categoryName;
+        ApplyFilter();
+        
+        // Update URL without triggering navigation/scroll
+        var uri = NavigationManager.ToAbsoluteUri(NavigationManager.Uri);
+        var queryParams = new Dictionary<string, string?>();
+        
+        if (!string.IsNullOrWhiteSpace(selectedCategoryName))
+        {
+            queryParams["category"] = selectedCategoryName;
+        }
+        
+        var newUri = QueryHelpers.AddQueryString(
+            uri.GetLeftPart(UriPartial.Path), 
+            queryParams.Where(kvp => kvp.Value != null).ToDictionary(kvp => kvp.Key, kvp => kvp.Value!));
+        
+        // Use JavaScript to update URL without scrolling
+        await JSRuntime.InvokeVoidAsync("updateUrlWithoutScroll", newUri);
+        
+        StateHasChanged();
+    }
+
+    private async Task LoadMenu()
+    {
+        isLoading = true;
+        errorMessage = null;
+
+        try
+        {
+            categories = await CategoryService.GetCategories();
+        }
+        catch (Exception ex)
+        {
+            errorMessage = "Failed to load menu. Please try again later.";
+        }
+        finally
+        {
+            isLoading = false;
+        }
+    }
+
+    private async Task LoadCartCount()
+    {
+        if (!string.IsNullOrEmpty(userId))
+        {
+            cartCount = await CartService.GetCartCountAsync(userId);
+            StateHasChanged();
+        }
+    }
+
+    private async void OnCartChanged()
+    {
+        await LoadCartCount();
+    }
+
+    private async Task AddToCart(int articleId)
+    {
+        if (string.IsNullOrEmpty(userId))
+        {
+            NavigationManager.NavigateTo("/login");
+            return;
+        }
+
+        isAddingToCart = true;
+        StateHasChanged();
+
+        try
+        {
+            var cartItem = new CartItemCreateDto
+            {
+                ArticleId = articleId,
+                Quantity = 1
+            };
+
+            var result = await CartService.AddItem(userId, cartItem);
+            if (result != null)
+            {
+                // Show success message or notification
+                await LoadCartCount();
+            }
+        }
+        catch (Exception ex)
+        {
+            errorMessage = "Failed to add item to cart. Please try again.";
+        }
+        finally
+        {
+            isAddingToCart = false;
+            StateHasChanged();
+        }
+    }
+
+    public void Dispose()
+    {
+        CartService.OnChange -= OnCartChanged;
+        NavigationManager.LocationChanged -= OnLocationChanged;
+    }
+}
+
+<style>
+    .menu-header-actions {
+        margin-top: var(--spacing-lg);
+    }
+
+    .menu-category-section {
+        margin-bottom: var(--spacing-3xl);
+    }
+
+    .category-header {
+        margin-bottom: var(--spacing-xl);
+        padding-bottom: var(--spacing-md);
+        border-bottom: 2px solid var(--color-lighter-gray);
+    }
+
+    .category-name {
+        font-family: var(--font-heading);
+        font-size: 2.25rem;
+        color: var(--color-primary);
+        margin-bottom: var(--spacing-sm);
+    }
+
+    .category-description {
+        font-family: var(--font-body);
+        color: var(--color-medium-gray);
+        font-size: 1.125rem;
+        margin-bottom: 0;
+    }
+
+    .articles-grid {
+        display: grid;
+        grid-template-columns: repeat(auto-fill, minmax(280px, 1fr));
+        gap: var(--spacing-xl);
+    }
+
+    .article-card {
+        background-color: var(--color-white);
+        border-radius: var(--radius-lg);
+        box-shadow: var(--shadow-md);
+        overflow: hidden;
+        transition: all var(--transition-base);
+        display: flex;
+        flex-direction: column;
+        height: 100%;
+    }
+
+    .article-card:hover {
+        transform: translateY(-4px);
+        box-shadow: var(--shadow-lg);
+    }
+
+    .article-image {
+        width: 100%;
+        height: 200px;
+        object-fit: cover;
+        transition: transform var(--transition-slow);
+    }
+
+    .article-card:hover .article-image {
+        transform: scale(1.05);
+    }
+
+    .article-image-placeholder {
+        width: 100%;
+        height: 200px;
+        background-color: var(--color-lightest-gray);
+        display: flex;
+        align-items: center;
+        justify-content: center;
+    }
+
+    .article-content {
+        padding: var(--spacing-lg);
+        display: flex;
+        flex-direction: column;
+        flex: 1;
+    }
+
+    .article-title {
+        font-family: var(--font-heading);
+        font-size: 1.5rem;
+        color: var(--color-dark);
+        margin-bottom: var(--spacing-sm);
+    }
+
+    .article-description {
+        font-family: var(--font-body);
+        color: var(--color-medium-gray);
+        font-size: 0.875rem;
+        margin-bottom: var(--spacing-md);
+        flex: 1;
+    }
+
+    .article-footer {
+        display: flex;
+        justify-content: space-between;
+        align-items: center;
+        padding-top: var(--spacing-md);
+        border-top: 1px solid var(--color-lighter-gray);
+    }
+
+    .article-price {
+        font-family: var(--font-body);
+        font-size: 1.25rem;
+        font-weight: 700;
+        color: var(--color-primary);
+        margin: 0;
+    }
+
+    @@media (max-width: 768px) {
+        .articles-grid {
+            grid-template-columns: repeat(auto-fill, minmax(240px, 1fr));
+            gap: var(--spacing-lg);
+        }
+
+        .category-name {
+            font-size: 1.875rem;
+        }
+
+        .article-content {
+            padding: var(--spacing-md);
+        }
+    }
+</style>

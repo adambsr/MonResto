@@ -1,0 +1,131 @@
+@page "/admin/categories/edit/{id:int}"
+@using metiers.DTO
+@using Front.Services
+@inject NavigationManager NavigationManager
+@inject CategoryService CategoryService
+@attribute [Authorize(Roles = "Admin")]
+
+<PageTitle>Edit Category - Admin</PageTitle>
+
+<div class="container py-4" style="max-width: 600px;">
+    <div class="d-flex justify-content-between align-items-center mb-4">
+        <h1>Edit Category</h1>
+        <a href="/admin/categories" class="btn btn-secondary">Back to List</a>
+    </div>
+
+    @if (isLoading)
+    {
+        <div class="text-center py-5">
+            <div class="spinner-border text-primary" role="status">
+                <span class="visually-hidden">Loading...</span>
+            </div>
+        </div>
+    }
+    else if (errorMessage != null)
+    {
+        <div class="alert alert-danger">@errorMessage</div>
+    }
+    else
+    {
+        <EditForm Model="Category" OnValidSubmit="handleEdit">
+            <DataAnnotationsValidator />
+            
+            <div class="card">
+                <div class="card-body">
+                    <div class="mb-3">
+                        <label class="form-label">Category Name</label>
+                        <InputText @bind-Value="Category.Name" class="form-control" />
+                        <ValidationMessage For="@(() => Category.Name)" />
+                    </div>
+
+                    <div class="mb-3">
+                        <label class="form-label">Description</label>
+                        <InputTextArea @bind-Value="Category.Description" class="form-control" rows="3" />
+                        <ValidationMessage For="@(() => Category.Description)" />
+                    </div>
+
+                    @if (!string.IsNullOrEmpty(updateErrorMessage))
+                    {
+                        <div class="alert alert-danger">@updateErrorMessage</div>
+                    }
+
+                    <div class="d-flex gap-2">
+                        <button type="submit" class="btn btn-primary" disabled="@isSubmitting">
+                            @if (isSubmitting)
+                            {
+                                <span class="spinner-border spinner-border-sm me-2"></span>
+                            }
+                            Update Category
+                        </button>
+                        <a href="/admin/categories" class="btn btn-secondary">Cancel</a>
+                    </div>
+                </div>
+            </div>
+        </EditForm>
+    }
+</div>
+
+@code {
+    public CategoryUpdateDto Category { get; set; } = new CategoryUpdateDto();
+    private bool isLoading = true;
+    private bool isSubmitting = false;
+    private string? errorMessage;
+    private string? updateErrorMessage;
+
+    [Parameter]
+    public int id { get; set; }
+
+    protected async override Task OnInitializedAsync()
+    {
+        try
+        {
+            var category = await CategoryService.GetCategory(id);
+            if (category == null)
+            {
+                errorMessage = "Category not found.";
+                return;
+            }
+
+            Category = new CategoryUpdateDto
+            {
+                Name = category.Name,
+                Description = category.Description
+            };
+        }
+        catch (Exception ex)
+        {
+            errorMessage = "Failed to load category. Please try again.";
+        }
+        finally
+        {
+            isLoading = false;
+        }
+    }
+
+    public async Task handleEdit()
+    {
+        isSubmitting = true;
+        updateErrorMessage = null;
+
+        try
+        {
+            bool edit = await CategoryService.UpdateCategory(id, Category);
+            if (edit)
+            {
+                NavigationManager.NavigateTo("/admin/categories");
+            }
+            else
+            {
+                updateErrorMessage = "Failed to update category. Please try again.";
+            }
+        }
+        catch (Exception ex)
+        {
+            updateErrorMessage = "An error occurred while updating the category.";
+        }
+        finally
+        {
+            isSubmitting = false;
+        }
+    }
+}

@@ -1,0 +1,427 @@
+﻿@page "/profile"
+@using metiers.DTO
+@using Front.Services
+@using Microsoft.AspNetCore.Components.Authorization
+@using System.Security.Claims
+@inject AccountService AccountService
+@inject OrderService OrderService
+@inject AuthenticationStateProvider AuthStateProvider
+@inject CustomAuthenticationStateProvider CustomAuthStateProvider
+@inject NavigationManager NavigationManager
+@inject Blazored.LocalStorage.ILocalStorageService LocalStorage
+@attribute [Authorize]
+
+<PageTitle>Profile</PageTitle>
+
+<div class="container py-4">
+    <h1 class="mb-4">My Profile</h1>
+
+    <div class="row">
+        <div class="col-md-6">
+            <!-- Profile Information Card (Read-Only) -->
+            <div class="card mb-4">
+                <div class="card-body">
+                    <h3 class="card-title mb-4">Profile Information</h3>
+                    
+                    @if (isLoading)
+                    {
+                        <div class="text-center py-3">
+                            <div class="spinner-border text-primary" role="status">
+                                <span class="visually-hidden">Loading...</span>
+                            </div>
+                        </div>
+                    }
+                    else if (user != null)
+                    {
+                        <div class="mb-3">
+                            <label class="form-label text-muted small">Full Name</label>
+                            <p class="form-control-plaintext fw-bold">@user.Name</p>
+                        </div>
+
+                        <div class="mb-3">
+                            <label class="form-label text-muted small">Email</label>
+                            <p class="form-control-plaintext">@user.Email</p>
+                        </div>
+
+                        <div class="mb-3">
+                            <label class="form-label text-muted small">Role</label>
+                            <p>
+                                <span class="badge @(user.Role == "Admin" ? "bg-danger" : "bg-primary")">
+                                    @user.Role
+                                </span>
+                            </p>
+                        </div>
+                    }
+                </div>
+            </div>
+
+            <!-- Change Password Card -->
+            <div class="card mb-4">
+                <div class="card-body">
+                    <h3>Change Password</h3>
+                    <EditForm Model="@passwordChangeDto" OnValidSubmit="HandleChangePassword">
+                        <DataAnnotationsValidator />
+                        
+                        <div class="mb-3">
+                            <label for="currentPassword" class="form-label">Current Password</label>
+                            <InputText id="currentPassword" type="password" @bind-Value="passwordChangeDto.CurrentPassword" class="form-control" />
+                            <ValidationMessage For="@(() => passwordChangeDto.CurrentPassword)" />
+                        </div>
+
+                        <div class="mb-3">
+                            <label for="newPassword" class="form-label">New Password</label>
+                            <InputText id="newPassword" type="password" @bind-Value="passwordChangeDto.NewPassword" class="form-control" />
+                            <ValidationMessage For="@(() => passwordChangeDto.NewPassword)" />
+                        </div>
+
+                        <div class="mb-3">
+                            <label for="confirmPassword" class="form-label">Confirm New Password</label>
+                            <InputText id="confirmPassword" type="password" @bind-Value="passwordChangeDto.ConfirmPassword" class="form-control" />
+                            <ValidationMessage For="@(() => passwordChangeDto.ConfirmPassword)" />
+                        </div>
+
+                        @if (!string.IsNullOrEmpty(passwordMessage))
+                        {
+                            <div class="alert @(passwordSuccess ? "alert-success" : "alert-danger")">
+                                @passwordMessage
+                            </div>
+                        }
+
+                        <button type="submit" class="btn btn-primary" disabled="@isChangingPassword">
+                            @if (isChangingPassword)
+                            {
+                                <span>Changing...</span>
+                            }
+                            else
+                            {
+                                <span>Change Password</span>
+                            }
+                        </button>
+                    </EditForm>
+                </div>
+            </div>
+
+            <!-- Change Email Card -->
+            <div class="card mb-4">
+                <div class="card-body">
+                    <h3>Change Email</h3>
+                    <EditForm Model="@emailChangeDto" OnValidSubmit="HandleChangeEmail">
+                        <DataAnnotationsValidator />
+                        
+                        <div class="mb-3">
+                            <label for="newEmail" class="form-label">New Email</label>
+                            <InputText id="newEmail" type="email" @bind-Value="emailChangeDto.NewEmail" class="form-control" />
+                            <ValidationMessage For="@(() => emailChangeDto.NewEmail)" />
+                        </div>
+
+                        <div class="mb-3">
+                            <label for="emailPassword" class="form-label">Confirm with Password</label>
+                            <InputText id="emailPassword" type="password" @bind-Value="emailChangeDto.Password" class="form-control" />
+                            <ValidationMessage For="@(() => emailChangeDto.Password)" />
+                            <small class="form-text text-muted">Enter your current password to confirm email change</small>
+                        </div>
+
+                        @if (!string.IsNullOrEmpty(emailMessage))
+                        {
+                            <div class="alert @(emailSuccess ? "alert-success" : "alert-danger")">
+                                @emailMessage
+                            </div>
+                        }
+
+                        <button type="submit" class="btn btn-primary" disabled="@isChangingEmail">
+                            @if (isChangingEmail)
+                            {
+                                <span>Changing...</span>
+                            }
+                            else
+                            {
+                                <span>Change Email</span>
+                            }
+                        </button>
+                    </EditForm>
+                </div>
+            </div>
+
+            <!-- Change Username Card -->
+            <div class="card mb-4">
+                <div class="card-body">
+                    <h3>Change Username</h3>
+                    <EditForm Model="@usernameChangeDto" OnValidSubmit="HandleChangeUsername">
+                        <DataAnnotationsValidator />
+                        
+                        <div class="mb-3">
+                            <label for="newUsername" class="form-label">New Username</label>
+                            <InputText id="newUsername" @bind-Value="usernameChangeDto.NewUsername" class="form-control" />
+                            <ValidationMessage For="@(() => usernameChangeDto.NewUsername)" />
+                        </div>
+
+                        @if (!string.IsNullOrEmpty(usernameMessage))
+                        {
+                            <div class="alert @(usernameSuccess ? "alert-success" : "alert-danger")">
+                                @usernameMessage
+                            </div>
+                        }
+
+                        <button type="submit" class="btn btn-primary" disabled="@isChangingUsername">
+                            @if (isChangingUsername)
+                            {
+                                <span>Changing...</span>
+                            }
+                            else
+                            {
+                                <span>Change Username</span>
+                            }
+                        </button>
+                    </EditForm>
+                </div>
+            </div>
+        </div>
+
+        <div class="col-md-6">
+            <div class="card">
+                <div class="card-body">
+                    <h3>My Orders</h3>
+                    
+                    @if (ordersLoading)
+                    {
+                        <p>Loading orders...</p>
+                    }
+                    else if (orders != null && orders.Any())
+                    {
+                        <div class="list-group">
+                            @foreach (var order in orders.OrderByDescending(o => o.OrderDate))
+                            {
+                                <div class="list-group-item">
+                                    <div class="d-flex justify-content-between">
+                                        <div>
+                                            <strong>Order #@order.OrderId</strong>
+                                            <br />
+                                            <small class="text-muted">@order.OrderDate.ToString("MMMM dd, yyyy HH:mm")</small>
+                                        </div>
+                                        <div>
+                                            <strong>$@order.TotalPrice.ToString("F2")</strong>
+                                            <br />
+                                            <a href="/orderconfirmation/@order.OrderId" class="btn btn-sm btn-outline-primary">View</a>
+                                        </div>
+                                    </div>
+                                </div>
+                            }
+                        </div>
+                    }
+                    else
+                    {
+                        <p class="text-muted">No orders yet.</p>
+                    }
+                </div>
+            </div>
+        </div>
+    </div>
+</div>
+
+@code {
+    private UserDto? user;
+    private List<OrderDto>? orders;
+    private bool isLoading = true;
+    private bool ordersLoading = true;
+    private string? userId;
+
+    // Password change
+    private ChangePasswordDTO passwordChangeDto = new();
+    private bool isChangingPassword = false;
+    private string? passwordMessage;
+    private bool passwordSuccess = false;
+
+    // Email change
+    private ChangeEmailDTO emailChangeDto = new();
+    private bool isChangingEmail = false;
+    private string? emailMessage;
+    private bool emailSuccess = false;
+
+    // Username change
+    private ChangeUsernameDTO usernameChangeDto = new();
+    private bool isChangingUsername = false;
+    private string? usernameMessage;
+    private bool usernameSuccess = false;
+
+    protected override async Task OnInitializedAsync()
+    {
+        var authState = await AuthStateProvider.GetAuthenticationStateAsync();
+        userId = authState.User?.FindFirst(ClaimTypes.NameIdentifier)?.Value;
+
+        if (string.IsNullOrEmpty(userId))
+        {
+            NavigationManager.NavigateTo("/login");
+            return;
+        }
+
+        await Task.WhenAll(LoadProfile(), LoadOrders());
+    }
+
+    private async Task LoadProfile()
+    {
+        isLoading = true;
+
+        try
+        {
+            if (!string.IsNullOrEmpty(userId))
+            {
+                user = await AccountService.GetUserById(userId);
+            }
+        }
+        catch (Exception ex)
+        {
+            // Handle error
+        }
+        finally
+        {
+            isLoading = false;
+        }
+    }
+
+    private async Task LoadOrders()
+    {
+        ordersLoading = true;
+
+        try
+        {
+            if (!string.IsNullOrEmpty(userId))
+            {
+                orders = await OrderService.GetOrders(userId);
+            }
+        }
+        catch (Exception ex)
+        {
+            // Handle error
+        }
+        finally
+        {
+            ordersLoading = false;
+        }
+    }
+
+    private async Task HandleChangePassword()
+    {
+        if (string.IsNullOrEmpty(userId))
+            return;
+
+        isChangingPassword = true;
+        passwordMessage = null;
+
+        try
+        {
+            var (success, errorMessage) = await AccountService.ChangePassword(userId, passwordChangeDto);
+            
+            if (success)
+            {
+                passwordMessage = "Password changed successfully!";
+                passwordSuccess = true;
+                passwordChangeDto = new ChangePasswordDTO(); // Reset form
+            }
+            else
+            {
+                passwordMessage = errorMessage ?? "Failed to change password. Please try again.";
+                passwordSuccess = false;
+            }
+        }
+        catch (Exception ex)
+        {
+            passwordMessage = "An error occurred. Please try again.";
+            passwordSuccess = false;
+        }
+        finally
+        {
+            isChangingPassword = false;
+            StateHasChanged();
+        }
+    }
+
+    private async Task HandleChangeEmail()
+    {
+        if (string.IsNullOrEmpty(userId))
+            return;
+
+        isChangingEmail = true;
+        emailMessage = null;
+
+        try
+        {
+            var (success, errorMessage) = await AccountService.ChangeEmail(userId, emailChangeDto);
+            
+            if (success)
+            {
+                emailMessage = "Email changed successfully!";
+                emailSuccess = true;
+                emailChangeDto = new ChangeEmailDTO(); // Reset form
+                await LoadProfile(); // Reload profile to get new email
+                await RefreshAuthState();
+            }
+            else
+            {
+                emailMessage = errorMessage ?? "Failed to change email. Please try again.";
+                emailSuccess = false;
+            }
+        }
+        catch (Exception ex)
+        {
+            emailMessage = "An error occurred. Please try again.";
+            emailSuccess = false;
+        }
+        finally
+        {
+            isChangingEmail = false;
+            StateHasChanged();
+        }
+    }
+
+    private async Task HandleChangeUsername()
+    {
+        if (string.IsNullOrEmpty(userId))
+            return;
+
+        isChangingUsername = true;
+        usernameMessage = null;
+
+        try
+        {
+            var (success, errorMessage, newUsername) = await AccountService.ChangeUsername(userId, usernameChangeDto);
+            
+            if (success)
+            {
+                usernameMessage = "Username changed successfully!";
+                usernameSuccess = true;
+                usernameChangeDto = new ChangeUsernameDTO(); // Reset form
+                await RefreshAuthState();
+            }
+            else
+            {
+                usernameMessage = errorMessage ?? "Failed to change username. Please try again.";
+                usernameSuccess = false;
+            }
+        }
+        catch (Exception ex)
+        {
+            usernameMessage = "An error occurred. Please try again.";
+            usernameSuccess = false;
+        }
+        finally
+        {
+            isChangingUsername = false;
+            StateHasChanged();
+        }
+    }
+
+    private async Task RefreshAuthState()
+    {
+        try
+        {
+            // Refresh the authentication state
+            // Note: The JWT token still contains old username/email in claims until user logs in again
+            // The database is updated, but the token claims won't reflect changes until re-login
+            CustomAuthStateProvider.RefreshAuthenticationState();
+        }
+        catch
+        {
+            // If refresh fails, silently continue
+        }
+    }
+}

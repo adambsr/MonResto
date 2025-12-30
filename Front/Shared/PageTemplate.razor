@@ -1,0 +1,94 @@
+@using Microsoft.AspNetCore.Components.Authorization
+@using System.Security.Claims
+
+<!--
+    PageTemplate Component
+    
+    Usage:
+    <PageTemplate Title="Page Title" Subtitle="Optional subtitle">
+        Your page content here
+    </PageTemplate>
+    
+    Optional Parameters:
+    - Title: Main page heading
+    - Subtitle: Optional subtitle text
+    - ShowHeader: Show/hide header section (default: true)
+    - HeaderClass: Additional CSS classes for header
+    - ContentClass: Additional CSS classes for content area
+    - BackgroundImage: Optional background image URL
+    - Gradient: Apply gradient overlay (default: false)
+-->
+
+<div class="page-template">
+    @if (ShowHeader)
+    {
+        <div class="page-header @HeaderClass" style="@GetHeaderStyle()">
+            @if (Gradient)
+            {
+                <div class="header-gradient"></div>
+            }
+            <div class="container">
+                <div class="header-content">
+                    @if (!string.IsNullOrEmpty(Title))
+                    {
+                        <h1 class="page-title">@Title</h1>
+                    }
+                    @if (!string.IsNullOrEmpty(Subtitle))
+                    {
+                        <p class="page-subtitle">@Subtitle</p>
+                    }
+                    @if (HeaderContent != null)
+                    {
+                        <div class="header-extra">
+                            @HeaderContent
+                        </div>
+                    }
+                </div>
+            </div>
+        </div>
+    }
+
+    <div class="page-content @ContentClass">
+        <div class="container">
+            @ChildContent
+        </div>
+    </div>
+</div>
+
+@code {
+    [Parameter]
+    public string? Title { get; set; }
+
+    [Parameter]
+    public string? Subtitle { get; set; }
+
+    [Parameter]
+    public bool ShowHeader { get; set; } = true;
+
+    [Parameter]
+    public string? HeaderClass { get; set; }
+
+    [Parameter]
+    public string? ContentClass { get; set; }
+
+    [Parameter]
+    public string? BackgroundImage { get; set; }
+
+    [Parameter]
+    public bool Gradient { get; set; } = false;
+
+    [Parameter]
+    public RenderFragment? HeaderContent { get; set; }
+
+    [Parameter]
+    public RenderFragment? ChildContent { get; set; }
+
+    private string GetHeaderStyle()
+    {
+        if (string.IsNullOrEmpty(BackgroundImage))
+            return string.Empty;
+
+        return $"background-image: url('{BackgroundImage}');";
+    }
+}
+

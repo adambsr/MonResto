@@ -1,0 +1,84 @@
+@page "/admin/categories/create"
+@using metiers.DTO
+@using Front.Services
+@inject CategoryService CategoryService
+@inject NavigationManager NavigationManager
+@attribute [Authorize(Roles = "Admin")]
+
+<PageTitle>Create Category - Admin</PageTitle>
+
+<div class="container py-4" style="max-width: 600px;">
+    <div class="d-flex justify-content-between align-items-center mb-4">
+        <h1>Create Category</h1>
+        <a href="/admin/categories" class="btn btn-secondary">Back to List</a>
+    </div>
+
+    <EditForm OnValidSubmit="handleSubmit" Model="Category">
+        <DataAnnotationsValidator />
+        
+        <div class="card">
+            <div class="card-body">
+                <div class="mb-3">
+                    <label class="form-label">Category Name *</label>
+                    <InputText @bind-Value="Category.Name" class="form-control" />
+                    <ValidationMessage For="@(() => Category.Name)" />
+                </div>
+
+                <div class="mb-3">
+                    <label class="form-label">Description</label>
+                    <InputTextArea @bind-Value="Category.Description" class="form-control" rows="3" />
+                    <ValidationMessage For="@(() => Category.Description)" />
+                </div>
+
+                @if (!string.IsNullOrEmpty(errorMessage))
+                {
+                    <div class="alert alert-danger">@errorMessage</div>
+                }
+
+                <div class="d-flex gap-2">
+                    <button type="submit" class="btn btn-primary" disabled="@isSubmitting">
+                        @if (isSubmitting)
+                        {
+                            <span class="spinner-border spinner-border-sm me-2"></span>
+                        }
+                        Create Category
+                    </button>
+                    <a href="/admin/categories" class="btn btn-secondary">Cancel</a>
+                </div>
+            </div>
+        </div>
+    </EditForm>
+</div>
+
+@code {
+    public CategoryCreateDto Category { get; set; } = new CategoryCreateDto();
+    private bool isSubmitting = false;
+    private string? errorMessage;
+
+    public async Task handleSubmit()
+    {
+        isSubmitting = true;
+        errorMessage = null;
+
+        try
+        {
+            var newcat = await CategoryService.CreateCategory(Category);
+            if (newcat != null)
+            {
+                NavigationManager.NavigateTo("/admin/categories");
+            }
+            else
+            {
+                errorMessage = "Failed to create category. Please try again.";
+            }
+        }
+        catch (Exception ex)
+        {
+            errorMessage = "An error occurred while creating the category.";
+        }
+        finally
+        {
+            isSubmitting = false;
+        }
+    }
+}

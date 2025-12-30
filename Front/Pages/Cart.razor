@@ -1,0 +1,254 @@
+﻿@page "/cart"
+@using metiers.DTO
+@using Front.Services
+@using Microsoft.AspNetCore.Components.Authorization
+@using System.Security.Claims
+@implements IDisposable
+@inject CartService CartService
+@inject AuthenticationStateProvider AuthStateProvider
+@inject NavigationManager NavigationManager
+@attribute [Authorize]
+
+<PageTitle>Cart</PageTitle>
+
+<div class="container">
+    <h1>Shopping Cart</h1>
+
+    @if (isLoading)
+    {
+        <p>Loading cart...</p>
+    }
+    else if (errorMessage != null)
+    {
+        <div class="alert alert-danger">@errorMessage</div>
+    }
+    else if (cart == null || cart.Items == null || !cart.Items.Any())
+    {
+        <div class="alert alert-info">
+            <p>Your cart is empty.</p>
+            <a href="/menu" class="btn btn-primary">Browse Menu</a>
+        </div>
+    }
+    else
+    {
+        <div class="row">
+            <div class="col-md-8">
+                <table class="table">
+                    <thead>
+                        <tr>
+                            <th>Item</th>
+                            <th>Price</th>
+                            <th>Quantity</th>
+                            <th>Total</th>
+                            <th>Action</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        @foreach (var item in cart.Items)
+                        {
+                            <tr>
+                                <td>
+                                    <strong>@item.ArticleName</strong>
+                                </td>
+                                <td>$@item.UnitPrice.ToString("F2")</td>
+                                <td>
+                                    <div class="input-group" style="max-width: 120px;">
+                                        <button class="btn btn-outline-secondary btn-sm" 
+                                                @onclick="() => UpdateQuantity(item.CartItemId, item.Quantity - 1)"
+                                                disabled="@(item.Quantity <= 1 || isUpdating)">
+                                            -
+                                        </button>
+                                        <input type="number" 
+                                               class="form-control form-control-sm text-center" 
+                                               value="@item.Quantity" 
+                                               min="1" 
+                                               max="99"
+                                               @onchange="@((ChangeEventArgs e) => UpdateQuantityFromInput(item.CartItemId, e))"
+                                               disabled="@isUpdating" />
+                                        <button class="btn btn-outline-secondary btn-sm" 
+                                                @onclick="() => UpdateQuantity(item.CartItemId, item.Quantity + 1)"
+                                                disabled="@(item.Quantity >= 99 || isUpdating)">
+                                            +
+                                        </button>
+                                    </div>
+                                </td>
+                                <td>$@((item.UnitPrice * item.Quantity).ToString("F2"))</td>
+                                <td>
+                                    <button class="btn btn-danger btn-sm" 
+                                            @onclick="() => RemoveItem(item.CartItemId)"
+                                            disabled="@isUpdating">
+                                        Remove
+                                    </button>
+                                </td>
+                            </tr>
+                        }
+                    </tbody>
+                </table>
+            </div>
+            <div class="col-md-4">
+                <div class="card">
+                    <div class="card-body">
+                        <h5 class="card-title">Order Summary</h5>
+                        <p><strong>Total: $@cart.Total.ToString("F2")</strong></p>
+                        <button class="btn btn-primary w-100" @onclick="ProceedToCheckout">
+                            Proceed to Checkout
+                        </button>
+                    </div>
+                </div>
+            </div>
+        </div>
+    }
+</div>
+
+@code {
+    private CartDto? cart;
+    private bool isLoading = true;
+    private bool isUpdating = false;
+    private string? errorMessage;
+    private string? userId;
+
+    protected override async Task OnInitializedAsync()
+    {
+        var authState = await AuthStateProvider.GetAuthenticationStateAsync();
+        userId = authState.User?.FindFirst(ClaimTypes.NameIdentifier)?.Value;
+
+        if (string.IsNullOrEmpty(userId))
+        {
+            NavigationManager.NavigateTo("/login");
+            return;
+        }
+
+        CartService.OnChange += RefreshCart;
+        await LoadCart();
+    }
+
+    private async Task LoadCart()
+    {
+        isLoading = true;
+        errorMessage = null;
+        StateHasChanged();
+
+        try
+        {
+            if (!string.IsNullOrEmpty(userId))
+            {
+                cart = await CartService.GetCart(userId);
+            }
+        }
+        catch (Exception ex)
+        {
+            errorMessage = "Failed to load cart. Please try again.";
+        }
+        finally
+        {
+            isLoading = false;
+            StateHasChanged();
+        }
+    }
+
+    private async Task UpdateQuantity(int itemId, int newQuantity)
+    {
+        if (string.IsNullOrEmpty(userId) || newQuantity < 1 || newQuantity > 99) return;
+
+        isUpdating = true;
+        errorMessage = null;
+        StateHasChanged();
+
+        try
+        {
+            var updatedCart = await CartService.UpdateItemQuantity(userId, itemId, newQuantity);
+            if (updatedCart != null)
+            {
+                cart = updatedCart;
+            }
+            else
+            {
+                errorMessage = "Failed to update quantity. Please try again.";
+            }
+        }
+        catch (Exception ex)
+        {
+            errorMessage = "Failed to update quantity. Please try again.";
+        }
+        finally
+        {
+            isUpdating = false;
+            StateHasChanged();
+        }
+    }
+
+    private async Task UpdateQuantityFromInput(int itemId, ChangeEventArgs e)
+    {
+        if (int.TryParse(e.Value?.ToString(), out int newQuantity) && newQuantity >= 1 && newQuantity <= 99)
+        {
+            await UpdateQuantity(itemId, newQuantity);
+        }
+        else
+        {
+            // Reload cart to reset invalid input
+            await LoadCart();
+        }
+    }
+
+    private async Task RemoveItem(int itemId)
+    {
+        if (string.IsNullOrEmpty(userId)) return;
+
+        isUpdating = true;
+        errorMessage = null;
+        StateHasChanged();
+
+        try
+        {
+            var success = await CartService.RemoveItem(userId, itemId);
+            if (success)
+            {
+                await LoadCart();
+            }
+            else
+            {
+                errorMessage = "Failed to remove item. Please try again.";
+            }
+        }
+        catch (Exception ex)
+        {
+            errorMessage = "Failed to remove item. Please try again.";
+        }
+        finally
+        {
+            isUpdating = false;
+            StateHasChanged();
+        }
+    }
+
+    // <-- CHANGED: async void to match Action-like OnChange event
+    private async void RefreshCart()
+    {
+        // Don't refresh if we're already updating to avoid loading state conflicts
+        if (isUpdating || isLoading)
+            return;
+
+        try
+        {
+            await LoadCart();
+        }
+        catch
+        {
+            // ignore or log
+        }
+        StateHasChanged();
+    }
+
+    private void ProceedToCheckout()
+    {
+        if (cart != null && cart.Items != null && cart.Items.Any())
+        {
+            NavigationManager.NavigateTo("/checkout");
+        }
+    }
+
+    public void Dispose()
+    {
+        CartService.OnChange -= RefreshCart;
+    }
+}

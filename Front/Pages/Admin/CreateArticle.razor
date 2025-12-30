@@ -1,0 +1,180 @@
+@page "/admin/articles/create"
+@using metiers.DTO
+@using Front.Services
+@using Microsoft.AspNetCore.Components.Forms
+@inject ArticleService ArticleService
+@inject CategoryService CategoryService
+@inject NavigationManager NavigationManager
+@attribute [Authorize(Roles = "Admin")]
+
+<PageTitle>Create Article - Admin</PageTitle>
+
+<div class="container py-4" style="max-width: 800px;">
+    <div class="d-flex justify-content-between align-items-center mb-4">
+        <h1>Create Article</h1>
+        <a href="/admin/articles" class="btn btn-secondary">Back to List</a>
+    </div>
+
+    <EditForm OnValidSubmit="handleSubmit" Model="Article">
+        <DataAnnotationsValidator />
+        
+        <div class="card">
+            <div class="card-body">
+                <div class="mb-3">
+                    <label class="form-label">Article Name *</label>
+                    <InputText @bind-Value="Article.Name" class="form-control" />
+                    <ValidationMessage For="@(() => Article.Name)" />
+                </div>
+
+                <div class="mb-3">
+                    <label class="form-label">Description</label>
+                    <InputTextArea @bind-Value="Article.Description" class="form-control" rows="3" />
+                    <ValidationMessage For="@(() => Article.Description)" />
+                </div>
+
+                <div class="row">
+                    <div class="col-md-6 mb-3">
+                        <label class="form-label">Price *</label>
+                        <InputNumber @bind-Value="Article.Price" class="form-control" />
+                        <ValidationMessage For="@(() => Article.Price)" />
+                    </div>
+
+                    <div class="col-md-6 mb-3">
+                        <label class="form-label">Category *</label>
+                        <InputSelect @bind-Value="Article.CategoryId" class="form-select">
+                            <option value="0">Select a category</option>
+                            @foreach (var category in Categories)
+                            {
+                                <option value="@category.Id">@category.Name</option>
+                            }
+                        </InputSelect>
+                        <ValidationMessage For="@(() => Article.CategoryId)" />
+                    </div>
+                </div>
+
+                <div class="mb-3">
+                    <label class="form-label">Article Image</label>
+                    <InputFile OnChange="HandleFileSelected" class="form-control" accept="image/*" />
+                    <small class="form-text text-muted">Upload an image file (JPG, PNG, GIF, WEBP - Max 10MB)</small>
+                    
+                    @if (selectedFile != null)
+                    {
+                        <div class="mt-2">
+                            <p class="small text-muted mb-1">Selected: @selectedFile.Name (@(selectedFile.Size / 1024) KB)</p>
+                            <img src="@imagePreviewUrl" alt="Preview" style="max-width: 200px; max-height: 200px; object-fit: cover; border: 1px solid #ddd; border-radius: 4px;" />
+                            <button type="button" class="btn btn-sm btn-outline-danger ms-2" @onclick="ClearFileSelection">Remove</button>
+                        </div>
+                    }
+                </div>
+
+                <div class="mb-3">
+                    <label class="form-label">Or Image URL</label>
+                    <InputText @bind-Value="Article.ImageUrl" class="form-control" placeholder="https://example.com/image.jpg" />
+                    <small class="form-text text-muted">Alternatively, provide an image URL</small>
+                </div>
+
+                @if (!string.IsNullOrEmpty(errorMessage))
+                {
+                    <div class="alert alert-danger">@errorMessage</div>
+                }
+
+                <div class="d-flex gap-2">
+                    <button type="submit" class="btn btn-primary" disabled="@isSubmitting">
+                        @if (isSubmitting)
+                        {
+                            <span class="spinner-border spinner-border-sm me-2"></span>
+                        }
+                        Create Article
+                    </button>
+                    <a href="/admin/articles" class="btn btn-secondary">Cancel</a>
+                </div>
+            </div>
+        </div>
+    </EditForm>
+</div>
+
+@code {
+    public ArticleCreateDto Article { get; set; } = new ArticleCreateDto();
+    public List<CategoryDto> Categories { get; set; } = new List<CategoryDto>();
+    private bool isSubmitting = false;
+    private string? errorMessage;
+    private IBrowserFile? selectedFile;
+    private string? imagePreviewUrl;
+
+    protected async override Task OnInitializedAsync()
+    {
+        try
+        {
+            Categories = await CategoryService.GetCategories() ?? new List<CategoryDto>();
+        }
+        catch (Exception ex)
+        {
+            errorMessage = "Failed to load categories.";
+        }
+    }
+
+    private async Task HandleFileSelected(InputFileChangeEventArgs e)
+    {
+        selectedFile = e.File;
+        Article.ImageUrl = null; // Clear URL when file is selected
+
+        // Validate file size (10MB max)
+        if (selectedFile.Size > 10 * 1024 * 1024)
+        {
+            errorMessage = "File size exceeds 10MB limit.";
+            selectedFile = null;
+            return;
+        }
+
+        // Validate file type
+        var allowedTypes = new[] { "image/jpeg", "image/jpg", "image/png", "image/gif", "image/webp" };
+        if (!allowedTypes.Contains(selectedFile.ContentType))
+        {
+            errorMessage = "Invalid file type. Please select an image file (JPG, PNG, GIF, WEBP).";
+            selectedFile = null;
+            return;
+        }
+
+        errorMessage = null;
+
+        // Create preview
+        var format = "image/png";
+        var imageFile = await e.File.RequestImageFileAsync(format, 300, 300);
+        var buffer = new byte[imageFile.Size];
+        await imageFile.OpenReadStream().ReadAsync(buffer);
+        imagePreviewUrl = $"data:{format};base64,{Convert.ToBase64String(buffer)}";
+    }
+
+    private void ClearFileSelection()
+    {
+        selectedFile = null;
+        imagePreviewUrl = null;
+    }
+
+    public async Task handleSubmit()
+    {
+        isSubmitting = true;
+        errorMessage = null;
+
+        try
+        {
+            var newart = await ArticleService.CreateArticle(Article, selectedFile);
+            if (newart != null)
+            {
+                NavigationManager.NavigateTo("/admin/articles");
+            }
+            else
+            {
+                errorMessage = "Failed to create article. Please try again.";
+            }
+        }
+        catch (Exception ex)
+        {
+            errorMessage = $"An error occurred while creating the article: {ex.Message}";
+        }
+        finally
+        {
+            isSubmitting = false;
+        }
+    }
+}

@@ -1,0 +1,283 @@
+.header-bar {
+    background-color: var(--color-white);
+    border-bottom: 1px solid var(--color-lighter-gray);
+    box-shadow: var(--shadow-sm);
+    z-index: 1000;
+}
+
+.header-bar.sticky {
+    position: sticky;
+    top: 0;
+}
+
+.header-container {
+    max-width: 1200px;
+    margin: 0 auto;
+    padding: var(--spacing-md) var(--spacing-lg);
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: var(--spacing-lg);
+}
+
+/* ============================================
+   Logo
+   ============================================ */
+.header-logo {
+    text-decoration: none;
+    color: var(--color-primary);
+    transition: transform var(--transition-base);
+}
+
+.header-logo:hover {
+    transform: scale(1.05);
+}
+
+.logo-text {
+    font-family: var(--font-heading);
+    font-size: 1.75rem;
+    font-weight: 400;
+    letter-spacing: 0.1em;
+    color: var(--color-primary);
+}
+
+/* ============================================
+   Right Side Actions
+   ============================================ */
+.header-right {
+    display: flex;
+    align-items: center;
+    gap: var(--spacing-lg);
+}
+
+/* ============================================
+   Cart Icon
+   ============================================ */
+.header-cart {
+    position: relative;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    width: 2.5rem;
+    height: 2.5rem;
+    color: var(--color-dark);
+    text-decoration: none;
+    border-radius: var(--radius-md);
+    transition: all var(--transition-base);
+}
+
+.header-cart:hover {
+    background-color: var(--color-lightest-gray);
+    color: var(--color-primary);
+}
+
+.cart-icon {
+    width: 1.5rem;
+    height: 1.5rem;
+}
+
+.cart-badge {
+    position: absolute;
+    top: -0.25rem;
+    right: -0.25rem;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    min-width: 1.25rem;
+    height: 1.25rem;
+    padding: 0 var(--spacing-xs);
+    background-color: var(--color-primary);
+    color: var(--color-white);
+    border-radius: var(--radius-full);
+    font-size: 0.75rem;
+    font-weight: 700;
+    font-family: var(--font-body);
+    box-shadow: var(--shadow-sm);
+}
+
+/* ============================================
+   User Menu
+   ============================================ */
+.header-user {
+    position: relative;
+    display: flex;
+    align-items: center;
+    gap: var(--spacing-sm);
+    cursor: pointer;
+}
+
+.header-user:hover .user-menu {
+    opacity: 1;
+    visibility: visible;
+    transform: translateY(0);
+}
+
+.user-menu {
+    position: absolute;
+    top: calc(100% + var(--spacing-sm));
+    right: 0;
+    min-width: 200px;
+    background-color: var(--color-white);
+    border: 1px solid var(--color-lighter-gray);
+    border-radius: var(--radius-md);
+    box-shadow: var(--shadow-lg);
+    opacity: 0;
+    visibility: hidden;
+    transform: translateY(-10px);
+    transition: all var(--transition-base);
+    z-index: 1001;
+    overflow: hidden;
+}
+
+.user-info {
+    padding: var(--spacing-md);
+    border-bottom: 1px solid var(--color-lighter-gray);
+    background-color: var(--color-lightest-gray);
+}
+
+.user-name {
+    display: block;
+    font-family: var(--font-body);
+    font-size: 0.9375rem;
+    font-weight: 600;
+    color: var(--color-dark);
+    margin-bottom: var(--spacing-xs);
+}
+
+.user-role {
+    display: inline-block;
+    padding: var(--spacing-xs) var(--spacing-sm);
+    background-color: var(--color-accent);
+    color: var(--color-dark);
+    border-radius: var(--radius-sm);
+    font-size: 0.75rem;
+    font-weight: 700;
+    text-transform: uppercase;
+    letter-spacing: 0.05em;
+}
+
+.user-actions {
+    padding: var(--spacing-xs) 0;
+}
+
+.user-action-item {
+    display: flex;
+    align-items: center;
+    gap: var(--spacing-sm);
+    width: 100%;
+    padding: var(--spacing-sm) var(--spacing-md);
+    color: var(--color-dark);
+    text-decoration: none;
+    font-family: var(--font-body);
+    font-size: 0.875rem;
+    font-weight: 500;
+    border: none;
+    background: none;
+    cursor: pointer;
+    transition: background-color var(--transition-fast);
+}
+
+.user-action-item:hover {
+    background-color: var(--color-lightest-gray);
+    color: var(--color-primary);
+}
+
+.action-icon {
+    width: 1rem;
+    height: 1rem;
+    flex-shrink: 0;
+}
+
+/* ============================================
+   Auth Links
+   ============================================ */
+.header-auth {
+    display: flex;
+    align-items: center;
+    gap: var(--spacing-sm);
+}
+
+.auth-link {
+    padding: var(--spacing-sm) var(--spacing-lg);
+    color: var(--color-dark);
+    text-decoration: none;
+    font-family: var(--font-body);
+    font-size: 0.875rem;
+    font-weight: 600;
+    border-radius: var(--radius-md);
+    transition: all var(--transition-base);
+}
+
+.auth-link:hover {
+    color: var(--color-primary);
+    background-color: var(--color-lightest-gray);
+}
+
+.auth-link-primary {
+    background-color: var(--color-primary);
+    color: var(--color-white);
+}
+
+.auth-link-primary:hover {
+    background-color: var(--color-primary-dark);
+    color: var(--color-white);
+    transform: translateY(-2px);
+    box-shadow: var(--shadow-md);
+}
+
+/* ============================================
+   Responsive Design
+   ============================================ */
+@media (max-width: 768px) {
+    .header-container {
+        padding: var(--spacing-sm) var(--spacing-md);
+    }
+
+    .logo-text {
+        font-size: 1.5rem;
+    }
+
+    .header-right {
+        gap: var(--spacing-md);
+    }
+
+    .header-cart {
+        width: 2.25rem;
+        height: 2.25rem;
+    }
+
+    .cart-icon {
+        width: 1.25rem;
+        height: 1.25rem;
+    }
+
+    .user-menu {
+        min-width: 180px;
+    }
+}
+
+@media (max-width: 480px) {
+    .logo-text {
+        font-size: 1.25rem;
+    }
+
+    .header-auth {
+        gap: var(--spacing-xs);
+    }
+
+    .auth-link {
+        padding: var(--spacing-xs) var(--spacing-md);
+        font-size: 0.8125rem;
+    }
+}
+
+/* ============================================
+   Accessibility
+   ============================================ */
+.header-cart:focus-visible,
+.auth-link:focus-visible,
+.user-action-item:focus-visible {
+    outline: 2px solid var(--color-primary);
+    outline-offset: 2px;
+}
+

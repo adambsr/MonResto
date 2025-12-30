@@ -1,0 +1,137 @@
+﻿@page "/admin/users/edit/{Id}"
+@using metiers.DTO
+@using Front.Services
+@inject AccountService AccountService
+@inject NavigationManager NavigationManager
+@attribute [Authorize(Roles = "Admin")]
+
+<PageTitle>Edit User</PageTitle>
+
+<div class="container" style="max-width: 600px;">
+    <h1>Edit User</h1>
+
+    @if (isLoading)
+    {
+        <p>Loading user...</p>
+    }
+    else if (user != null)
+    {
+        <EditForm Model="@user" OnValidSubmit="HandleUpdate">
+            <DataAnnotationsValidator />
+            
+            <div class="mb-3">
+                <label for="name" class="form-label">Full Name *</label>
+                <InputText id="name" @bind-Value="user.Name" class="form-control" />
+                <ValidationMessage For="@(() => user.Name)" />
+            </div>
+
+            <div class="mb-3">
+                <label for="email" class="form-label">Email *</label>
+                <InputText id="email" type="email" @bind-Value="user.Email" class="form-control" />
+                <ValidationMessage For="@(() => user.Email)" />
+            </div>
+
+            <div class="mb-3">
+                <label for="role" class="form-label">Role *</label>
+                <InputSelect id="role" @bind-Value="user.Role" class="form-control">
+                    <option value="User">User</option>
+                    <option value="Admin">Admin</option>
+                </InputSelect>
+                <ValidationMessage For="@(() => user.Role)" />
+            </div>
+
+            @if (!string.IsNullOrEmpty(errorMessage))
+            {
+                <div class="alert alert-danger">@errorMessage</div>
+            }
+
+            @if (!string.IsNullOrEmpty(successMessage))
+            {
+                <div class="alert alert-success">@successMessage</div>
+            }
+
+            <div class="d-flex gap-2">
+                <button type="submit" class="btn btn-primary" disabled="@isSubmitting">
+                    @if (isSubmitting)
+                    {
+                        <span>Updating...</span>
+                    }
+                    else
+                    {
+                        <span>Update User</span>
+                    }
+                </button>
+                <a href="/admin/users" class="btn btn-secondary">Cancel</a>
+            </div>
+        </EditForm>
+    }
+</div>
+
+@code {
+    [Parameter] public string Id { get; set; } = string.Empty;
+
+    private UserDto? user;
+    private bool isLoading = true;
+    private bool isSubmitting = false;
+    private string? errorMessage;
+    private string? successMessage;
+
+    protected override async Task OnInitializedAsync()
+    {
+        await LoadUser();
+    }
+
+    private async Task LoadUser()
+    {
+        isLoading = true;
+        errorMessage = null;
+
+        try
+        {
+            user = await AccountService.GetUserById(Id);
+            if (user == null)
+            {
+                errorMessage = "User not found.";
+            }
+        }
+        catch (Exception ex)
+        {
+            errorMessage = "Failed to load user. Please try again.";
+        }
+        finally
+        {
+            isLoading = false;
+        }
+    }
+
+    private async Task HandleUpdate()
+    {
+        if (user == null)
+            return;
+
+        isSubmitting = true;
+        errorMessage = null;
+        successMessage = null;
+
+        try
+        {
+            var success = await AccountService.UpdateUser(Id, user);
+            if (success)
+            {
+                successMessage = "User updated successfully!";
+            }
+            else
+            {
+                errorMessage = "Failed to update user. Please try again.";
+            }
+        }
+        catch (Exception ex)
+        {
+            errorMessage = "An error occurred. Please try again.";
+        }
+        finally
+        {
+            isSubmitting = false;
+        }
+    }
+}

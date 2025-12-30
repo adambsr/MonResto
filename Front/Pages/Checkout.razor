@@ -1,0 +1,135 @@
+﻿@page "/checkout"
+@using metiers.DTO
+@using Front.Services
+@using Microsoft.AspNetCore.Components.Authorization
+@using System.Security.Claims
+@inject CartService CartService
+@inject OrderService OrderService
+@inject AuthenticationStateProvider AuthStateProvider
+@inject NavigationManager NavigationManager
+@attribute [Authorize]
+
+<PageTitle>Checkout</PageTitle>
+
+<div class="container">
+    <h1>Checkout</h1>
+
+    @if (isLoading)
+    {
+        <p>Loading...</p>
+    }
+    else if (errorMessage != null)
+    {
+        <div class="alert alert-danger">@errorMessage</div>
+    }
+    else if (cart == null || cart.Items == null || !cart.Items.Any())
+    {
+        <div class="alert alert-info">
+            <p>Your cart is empty.</p>
+            <a href="/menu" class="btn btn-primary">Browse Menu</a>
+        </div>
+    }
+    else
+    {
+        <div class="row">
+            <div class="col-md-8">
+                <h3>Order Review</h3>
+                <table class="table">
+                    <thead>
+                        <tr>
+                            <th>Item</th>
+                            <th>Quantity</th>
+                            <th>Price</th>
+                            <th>Total</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        @foreach (var item in cart.Items)
+                        {
+                            <tr>
+                                <td>@item.ArticleName</td>
+                                <td>@item.Quantity</td>
+                                <td>$@item.UnitPrice.ToString("F2")</td>
+                                <td>$@((item.UnitPrice * item.Quantity).ToString("F2"))</td>
+                            </tr>
+                        }
+                    </tbody>
+                </table>
+            </div>
+            <div class="col-md-4">
+                <div class="card">
+                    <div class="card-body">
+                        <h5 class="card-title">Total</h5>
+                        <p class="h4"><strong>$@cart.Total.ToString("F2")</strong></p>
+                        <button class="btn btn-primary w-100 mt-3" @onclick="ProceedToPayment" disabled="@isPlacingOrder">
+                            @if (isPlacingOrder)
+                            {
+                                <span>Processing...</span>
+                            }
+                            else
+                            {
+                                <span>Proceed to Payment</span>
+                            }
+                        </button>
+                        <button class="btn btn-secondary w-100 mt-2" @onclick="CancelCheckout">Cancel</button>
+                    </div>
+                </div>
+            </div>
+        </div>
+    }
+</div>
+
+@code {
+    private CartDto? cart;
+    private bool isLoading = true;
+    private bool isPlacingOrder = false;
+    private string? errorMessage;
+    private string? userId;
+
+    protected override async Task OnInitializedAsync()
+    {
+        var authState = await AuthStateProvider.GetAuthenticationStateAsync();
+        userId = authState.User?.FindFirst(ClaimTypes.NameIdentifier)?.Value;
+
+        if (string.IsNullOrEmpty(userId))
+        {
+            NavigationManager.NavigateTo("/login");
+            return;
+        }
+
+        await LoadCart();
+    }
+
+    private async Task LoadCart()
+    {
+        isLoading = true;
+        errorMessage = null;
+
+        try
+        {
+            if (!string.IsNullOrEmpty(userId))
+            {
+                cart = await CartService.GetCart(userId);
+            }
+        }
+        catch (Exception ex)
+        {
+            errorMessage = "Failed to load cart. Please try again.";
+        }
+        finally
+        {
+            isLoading = false;
+        }
+    }
+
+    private void ProceedToPayment()
+    {
+        // Redirect to payment page - payment must be completed before order creation
+        NavigationManager.NavigateTo("/payment");
+    }
+
+    private void CancelCheckout()
+    {
+        NavigationManager.NavigateTo("/cart");
+    }
+}

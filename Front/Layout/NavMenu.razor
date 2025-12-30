@@ -1,0 +1,191 @@
+﻿@using Microsoft.AspNetCore.Components.Authorization
+@using System.Security.Claims
+@implements IDisposable
+@inject AuthenticationStateProvider AuthStateProvider
+@inject NavigationManager NavigationManager
+@inject Front.Services.CustomAuthenticationStateProvider CustomAuthStateProvider
+@inject Front.Services.CartService CartService
+
+<div class="top-row ps-3 navbar navbar-dark">
+    <div class="container-fluid">
+        <a class="navbar-brand" href="/">
+            <strong>MonResto</strong>
+        </a>
+        <button title="Navigation menu" class="navbar-toggler" @onclick="ToggleNavMenu">
+            <span class="navbar-toggler-icon"></span>
+        </button>
+    </div>
+</div>
+
+<div class="@NavMenuCssClass nav-scrollable" @onclick="ToggleNavMenu">
+    <nav class="nav flex-column">
+        <div class="nav-item px-3">
+            <NavLink class="nav-link" href="" Match="NavLinkMatch.All">
+                <span class="bi bi-house-door-fill-nav-menu" aria-hidden="true"></span> Home
+            </NavLink>
+        </div>
+        
+        @if (isAuthenticated)
+        {
+            <div class="nav-item px-3">
+                <NavLink class="nav-link" href="menu">
+                    <span class="bi bi-menu-button-wide-fill-nav-menu" aria-hidden="true"></span> Menu
+                </NavLink>
+            </div>
+            
+            <div class="nav-item px-3">
+                <NavLink class="nav-link" href="cart">
+                    <span class="bi bi-cart-fill-nav-menu" aria-hidden="true"></span> Cart
+                    @if (cartCount > 0)
+                    {
+                        <span class="badge">@cartCount</span>
+                    }
+                </NavLink>
+            </div>
+            
+            <div class="nav-item px-3">
+                <NavLink class="nav-link" href="profile">
+                    <span class="bi bi-person-fill-nav-menu" aria-hidden="true"></span> Profile
+                </NavLink>
+            </div>
+            
+            @if (isAdmin)
+            {
+                <div class="nav-divider"></div>
+                <div class="nav-section-title">Admin</div>
+                
+                <div class="nav-item px-3">
+                    <NavLink class="nav-link" href="admin/articles">
+                        <span class="bi bi-box-seam-fill-nav-menu" aria-hidden="true"></span> Articles
+                    </NavLink>
+                </div>
+                
+                <div class="nav-item px-3">
+                    <NavLink class="nav-link" href="admin/categories">
+                        <span class="bi bi-tags-fill-nav-menu" aria-hidden="true"></span> Categories
+                    </NavLink>
+                </div>
+                
+                <div class="nav-item px-3">
+                    <NavLink class="nav-link" href="admin/orders">
+                        <span class="bi bi-receipt-cutoff-fill-nav-menu" aria-hidden="true"></span> Orders
+                    </NavLink>
+                </div>
+                
+                <div class="nav-item px-3">
+                    <NavLink class="nav-link" href="admin/users">
+                        <span class="bi bi-people-fill-nav-menu" aria-hidden="true"></span> Users
+                    </NavLink>
+                </div>
+            }
+            
+            <div class="nav-divider"></div>
+            <div class="nav-item px-3">
+                <button class="nav-button" @onclick="HandleLogout">
+                    <span class="bi bi-box-arrow-right-nav-menu" aria-hidden="true"></span> Logout
+                </button>
+            </div>
+        }
+        else
+        {
+            <div class="nav-item px-3">
+                <NavLink class="nav-link" href="login">
+                    <span class="bi bi-box-arrow-in-right-nav-menu" aria-hidden="true"></span> Login
+                </NavLink>
+            </div>
+            <div class="nav-item px-3">
+                <NavLink class="nav-link" href="register">
+                    <span class="bi bi-person-plus-fill-nav-menu" aria-hidden="true"></span> Register
+                </NavLink>
+            </div>
+        }
+    </nav>
+</div>
+
+@code {
+    private bool collapseNavMenu = true;
+    private bool isAuthenticated = false;
+    private bool isAdmin = false;
+    private int cartCount = 0;
+    private string? userId;
+
+    private string? NavMenuCssClass => collapseNavMenu ? "collapse" : null;
+
+    private void ToggleNavMenu()
+    {
+        collapseNavMenu = !collapseNavMenu;
+    }
+
+    protected override async Task OnInitializedAsync()
+    {
+        // Subscribe to authentication state changes
+        AuthStateProvider.AuthenticationStateChanged += OnAuthenticationStateChanged;
+        
+        // Load initial authentication state
+        await UpdateAuthenticationState();
+    }
+
+    private async void OnAuthenticationStateChanged(Task<AuthenticationState> authStateTask)
+    {
+        await UpdateAuthenticationState();
+    }
+
+    private async Task UpdateAuthenticationState()
+    {
+        var authState = await AuthStateProvider.GetAuthenticationStateAsync();
+        var wasAuthenticated = isAuthenticated;
+        isAuthenticated = authState.User?.Identity?.IsAuthenticated ?? false;
+        
+        if (isAuthenticated)
+        {
+            userId = authState.User?.FindFirst(ClaimTypes.NameIdentifier)?.Value;
+            isAdmin = authState.User?.IsInRole("Admin") ?? false;
+            
+            if (!string.IsNullOrEmpty(userId))
+            {
+                // Only subscribe to cart changes if we weren't already authenticated
+                if (!wasAuthenticated)
+                {
+                    CartService.OnChange += OnCartChanged;
+                }
+                await LoadCartCount();
+            }
+        }
+        else
+        {
+            // User logged out - clean up
+            userId = null;
+            isAdmin = false;
+            cartCount = 0;
+            CartService.OnChange -= OnCartChanged;
+        }
+        
+        StateHasChanged();
+    }
+
+    private async Task LoadCartCount()
+    {
+        if (!string.IsNullOrEmpty(userId))
+        {
+            cartCount = await CartService.GetCartCountAsync(userId);
+            StateHasChanged();
+        }
+    }
+
+    private async void OnCartChanged()
+    {
+        await LoadCartCount();
+    }
+
+    private async Task HandleLogout()
+    {
+        await CustomAuthStateProvider.MarkUserAsLoggedOut();
+        NavigationManager.NavigateTo("/", forceLoad: true);
+    }
+
+    public void Dispose()
+    {
+        AuthStateProvider.AuthenticationStateChanged -= OnAuthenticationStateChanged;
+        CartService.OnChange -= OnCartChanged;
+    }
+}
